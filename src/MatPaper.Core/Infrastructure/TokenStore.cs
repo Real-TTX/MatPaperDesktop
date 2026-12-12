@@ -14,6 +14,10 @@ internal static class TokenStore
     private const string KeychainService = "info.schmoldt.matpaper.desktop.cloud";
     private static readonly byte[] Entropy = "MatPaper.Cloud.DeviceToken"u8.ToArray();
 
+    /// <summary>ThixPaper's names (MatPaper until 0.1.28): a secret it stored is read with them when MatPaper's do not open it (LegacyInstallation).</summary>
+    private const string OldKeychainService = "info.schmoldt.thixpaper.cloud";
+    private static readonly byte[] OldEntropy = "ThixPaper.Cloud.DeviceToken"u8.ToArray();
+
     private static readonly Dictionary<string, string> TestTokens = [];
     private static bool _useTestStore;
 
@@ -56,8 +60,7 @@ internal static class TokenStore
 
             if (OperatingSystem.IsMacOS())
             {
-                var token = RunSecurity("find-generic-password", "-a", account, "-s", KeychainService, "-w").Trim();
-                return token.Length == 0 ? null : token;
+                return ReadKeychain(account);
             }
 
             return protectedValue.Length == 0 ? null : Encoding.UTF8.GetString(Convert.FromBase64String(protectedValue));
@@ -100,9 +103,68 @@ internal static class TokenStore
     private static byte[] Protect(string token) =>
         ProtectedData.Protect(Encoding.UTF8.GetBytes(token), Entropy, DataProtectionScope.CurrentUser);
 
+    /// <summary>MatPaper's entropy, else ThixPaper's (a value of ThixPaper taken over with its data folder stays readable as it is).</summary>
     [SupportedOSPlatform("windows")]
-    private static string Unprotect(byte[] data) =>
-        Encoding.UTF8.GetString(ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser));
+    private static string Unprotect(byte[] data)
+    {
+        try
+        {
+            return Encoding.UTF8.GetString(ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser));
+        }
+        catch (CryptographicException)
+        {
+            return Encoding.UTF8.GetString(ProtectedData.Unprotect(data, OldEntropy, DataProtectionScope.CurrentUser));
+        }
+    }
+
+    /// <summary>Tests: a value protected the way ThixPaper did.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static string ProtectAsThixPaperForTests(string secret) =>
+        Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(secret), OldEntropy, DataProtectionScope.CurrentUser));
+
+    /// <summary>Tests: reads a protected value as on Windows, also when the store is in memory.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static string UnprotectForTests(string protectedValue) => Unprotect(Convert.FromBase64String(protectedValue));
+
+    /// <summary>MatPaper's Keychain item, else ThixPaper's: that one is stored again under MatPaper's service and removed.</summary>
+    private static string? ReadKeychain(string account)
+    {
+        try
+        {
+            var secret = RunSecurity("find-generic-password", "-a", account, "-s", KeychainService, "-w").Trim();
+            return secret.Length == 0 ? null : secret;
+        }
+        catch (InvalidOperationException)
+        {
+            string old;
+            try
+            {
+                old = RunSecurity("find-generic-password", "-a", account, "-s", OldKeychainService, "-w").Trim();
+            }
+            catch (InvalidOperationException)
+            {
+                throw new InvalidOperationException("no Keychain item");
+            }
+
+            if (old.Length == 0)
+            {
+                return null;
+            }
+
+            RunSecurity("add-generic-password", "-U", "-a", account, "-s", KeychainService, "-w", old);
+            try
+            {
+                RunSecurity("delete-generic-password", "-a", account, "-s", OldKeychainService);
+            }
+            catch (InvalidOperationException)
+            {
+                // gone already
+            }
+
+            Log.Info("A secret of ThixPaper's Keychain item was stored under MatPaper's");
+            return old;
+        }
+    }
 
     private static string RunSecurity(params string[] arguments)
     {

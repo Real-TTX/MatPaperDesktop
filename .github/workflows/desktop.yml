@@ -231,6 +231,10 @@ jobs:
           }
           JSON
           python3 -m json.tool matpaper-update.json
+          # ThixPaper (the old name, until the rename) still asks thixpaper-update.json: the same manifest under that name lets its updater install
+          # this version (it takes the setup by "setup"/"packages" and, on macOS, any *.app of the zip); the program then takes over the old
+          # installation (LegacyInstallation, MatDesktop's MatLegacyInstall).
+          cp matpaper-update.json thixpaper-update.json
           ls -l
 
       - uses: actions/upload-artifact@v4
@@ -258,7 +262,7 @@ jobs:
               --notes "Neuester Build des Kanals ${channel}. Windows: MatPaperSetup.exe installiert oder aktualisiert MatPaper. macOS: MatPaper-macOS-arm64.dmg (Apple Silicon) bzw. -x64.dmg (Intel) öffnen und MatPaper in „Programme“ ziehen. Installierte Versionen aktualisieren sich von hier aus selbst."
           fi
           gh release upload "$tag" artifacts/MatPaperSetup.exe artifacts/MatPaper-macOS-*.zip artifacts/MatPaper-macOS-*.dmg --clobber
-          gh release upload "$tag" artifacts/matpaper-update.json --clobber
+          gh release upload "$tag" artifacts/matpaper-update.json artifacts/thixpaper-update.json --clobber
           gh release edit "$tag" --title "$title – $version"
           echo "Published $version to $tag"
 
