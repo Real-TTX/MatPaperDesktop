@@ -5,7 +5,7 @@ using MatPaper.Core.Models;
 namespace MatPaper.Core.Infrastructure;
 
 /// <summary>
-/// The libraries of this computer (SQLite, matpaper.db) with their state in the ThixCloud. Only the business layer
+/// The libraries of this computer (SQLite, matpaper.db) with their state in the MatCloud. Only the business layer
 /// uses this class; the UI never sees a query.
 ///
 /// Tables follow the relational rules of the project: PascalCase names, a 64-bit key "Id", the audit columns CreateDate/CreateUserId/UpdateDate/UpdateUserId

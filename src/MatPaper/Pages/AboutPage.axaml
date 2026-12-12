@@ -37,7 +37,7 @@
               </Grid>
             </Border>
             <TextBlock TextWrapping="Wrap" LineHeight="21"
-                       Text="MatPaper Desktop ist MatPaper für Windows und macOS. Es verwaltet deine Dokumente ohne Datenbank, die nur ein Computer lesen kann: Die Dateien liegen in lesbaren Ordnern (Korrespondent/Jahr/Typ/Datum Titel), ihre Angaben (Titel, Datum, Korrespondent, Typ, Tags, Beträge) stehen in .matpaper.json daneben. Eine Bibliothek kann ein Ordner auf diesem Computer sein, eine Freigabe auf der NAS (mehrere Computer sehen dieselbe Bibliothek) oder ein MatPaper-Server. Scans werden auf diesem Computer gelesen; mit der ThixCloud haben alle deine Computer dieselben Bibliotheken." />
+                       Text="MatPaper Desktop ist MatPaper für Windows und macOS. Es verwaltet deine Dokumente ohne Datenbank, die nur ein Computer lesen kann: Die Dateien liegen in lesbaren Ordnern (Korrespondent/Jahr/Typ/Datum Titel), ihre Angaben (Titel, Datum, Korrespondent, Typ, Tags, Beträge) stehen in .matpaper.json daneben. Eine Bibliothek kann ein Ordner auf diesem Computer sein, eine Freigabe auf der NAS (mehrere Computer sehen dieselbe Bibliothek) oder ein MatPaper-Server. Scans werden auf diesem Computer gelesen; mit der MatCloud haben alle deine Computer dieselben Bibliotheken." />
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
               <TextBlock Text="Kanal" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
               <TextBlock Grid.Column="1" x:Name="ChannelText" Margin="0,3" />

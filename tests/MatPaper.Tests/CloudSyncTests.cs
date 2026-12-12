@@ -5,7 +5,7 @@ using MatPaper.Core.Models;
 namespace MatPaper.Tests;
 
 /// <summary>
-/// ThixCloud (MatCloud, app "paper"): the libraries of one computer appear on the other – never a password or API key – and a deletion is a tombstone.
+/// MatCloud (app "paper"): the libraries of one computer appear on the other – never a password or API key – and a deletion is a tombstone.
 /// Against <see cref="FakeCloud"/>.
 /// </summary>
 public sealed class CloudSyncTests : IDisposable

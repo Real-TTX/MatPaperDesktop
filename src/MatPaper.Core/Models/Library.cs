@@ -17,7 +17,7 @@ public enum LibraryKind
 /// A document library: a place where documents live as plain files in folders with human readable names
 /// (<c>Stadtwerke/2025/Rechnung/2025-03-14 Stromabrechnung.pdf</c>), each with its metadata beside it (<c>….pdf.matpaper.json</c>, the format of MatPaper),
 /// and the library's own data in <c>.thixpaper/</c> (see docs/FORMAT.md). Every computer that opens the same place sees the same library; the definition
-/// travels through the ThixCloud (without the password or key, which stays protected on each computer).
+/// travels through the MatCloud (without the password or key, which stays protected on each computer).
 /// </summary>
 public sealed record Library
 {

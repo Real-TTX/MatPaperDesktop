@@ -12,7 +12,7 @@ contents `blocklist.json`) –
 [docs/FORMAT.md](docs/FORMAT.md). A library lives in a **folder** here, on an **SMB share** (several computers open the same NAS library at once) or
 in **MatPaper** (its `/api/v1`; the computer signs in **in the browser** – `device/start` gives a code, the person allows it on MatPaper's page
 `/Account/Apps/Link`, `device/poll` gives the computer its own key `mp_…`, listed in MatPaper under Konto → Verbundene Apps). New documents wait in `Eingang/` (the inbox) until someone takes them over.
-**ThixCloud** = MatCloud (sibling repository `../MatCloud`, app id `paper`, contract 1.21.0, the general sync) keeps the libraries the same on every
+**MatCloud** (sibling repository `../MatCloud`, app id `paper`, contract 1.21.0, the general sync) keeps the libraries the same on every
 device (never passwords or API keys). UI language German; code, comments and identifiers English.
 
 Stack: **.NET 10**, C#. Desktop: **Avalonia 11.3** with **MatDesktop** (the desktop toolkit of MatDesign), SQLite (Microsoft.Data.Sqlite, FTS5 for
@@ -39,7 +39,7 @@ thumbnails), **SkiaSharp 2.88** (images, PNG), text recognition: `Windows.Media.
     the document API in `FakeMatPaper.Documents.cs`), MatPaper's own imports, exports and connections (`MatPaperTaskTests` against the task API of the fake in
     `FakeMatPaper.Tasks.cs`, `UseTaskAdmin()`: lists, MatPaper's errors at their dotted fields, a group sent only when it changes, run now → busy →
     cancelled, the history and a log, start over, groups and their order, exports and backups, secrets only written, a non-administrator and a read key
-    refused), ThixCloud against `FakeCloud` (`CloudSyncTests`),
+    refused), MatCloud against `FakeCloud` (`CloudSyncTests`),
     setup/autostart/updates (`PlatformTests`). No internet, no accounts.
   - `tests/MatPaper.UiTests`: the UI rendered headless (`WindowTests`: first start, tiles/list and the toolbar, the menu's names, an inbox document
     taken over, errors at the field, catalog form, saved search into the menu, files from the file dialog, keys, a MatPaper library signed in through the browser, a MatPaper library read-only where
