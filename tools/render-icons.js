@@ -1,4 +1,4 @@
-// Renders the MatPaper logo (branding/*.svg) into every file the apps need – with resvg (no browser: an installed Edge started by a
+// Renders the MatPaper logo (branding/*.svg) into every file the apps need – with resvg (no browser: Edge or Chrome started by a
 // script with a fresh profile counts as a failed Windows logon).
 //
 //   cd tools && npm install && node render-icons.js
