@@ -14,7 +14,7 @@ name: desktop
 #   dev  (push or manual run) : rolling pre-release "nightly-channel" (OTA feed of nightly builds)
 # The update manifest matpaper-update.json (UpdateService, ThixLauncher: catalog entry "matpaper") names MatPaperSetup.exe for
 # win-x64 and MatPaper-macOS-<arch>.zip for osx-<arch>, plus the install options ("installer", src/MatPaper.Core/installer.json).
-# The cloud is ThixCloud (MatCloud, its own repository); src/MatPaper.Core/MatCloud is the copy of its contract.
+# The cloud is MatCloud (its own repository); src/MatPaper.Core/MatCloud is the copy of its contract.
 
 on:
   push:

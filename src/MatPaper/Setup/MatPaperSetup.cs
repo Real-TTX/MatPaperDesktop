@@ -76,7 +76,7 @@ internal static class MatPaperSetup
         {
             MatSetupMode.Uninstall =>
             [
-                MatSetupStep.Uninstall("Programm, Startmenü-Eintrag, Desktop-Verknüpfung und Autostart werden entfernt. Deine Dokumente bleiben, wo sie sind; die Bibliotheken in der ThixCloud bleiben in der Cloud."),
+                MatSetupStep.Uninstall("Programm, Startmenü-Eintrag, Desktop-Verknüpfung und Autostart werden entfernt. Deine Dokumente bleiben, wo sie sind; die Bibliotheken in der MatCloud bleiben in der Cloud."),
             ],
             MatSetupMode.Update =>
             [
