@@ -1,4 +1,4 @@
-// MatCloud.Contract 1.30.0 – a copy from MatCloud, do not edit here
+// MatCloud.Contract 1.32.0 – a copy from MatCloud, do not edit here
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -78,7 +78,7 @@ public static class CloudApps
     public const string Note = "note";
     public const string Calendar = "calendar";
 
-    /// <summary>ThixDrive: the files of the account (<see cref="Drive.DriveContract"/>), also reached by <see cref="Write"/>, <see cref="Calc"/> and <see cref="Show"/>.</summary>
+    /// <summary>MatDrive: the files of the account (<see cref="Drive.DriveContract"/>), also reached by <see cref="Write"/>, <see cref="Calc"/> and <see cref="Show"/>.</summary>
     public const string Drive = "drive";
 
     /// <summary>ThixWrite (word processing): opens and saves its documents in the Drive (<see cref="Drive.DriveContract.GuestApps"/>).</summary>
@@ -157,12 +157,15 @@ public static class CloudApps
     /// <summary>MatPaper as a web app (an instance on a server, connected through MatPlatform's MatCloudConnection): mail (documents to the tax advisor) and backups of its database and files; nothing in the general sync. Its own id, so its backups never mix with those of the desktop app (<see cref="Paper"/>).</summary>
     public const string MatPaperServer = "matpaper";
 
+    /// <summary>MatOffice in MatCloud (the module <c>office</c> from MatOffice's repository, docs/OFFICE-IN-MATCLOUD.md): the editors for texts, tables, presentations and databases that open the files of the Drive in the browser (MatCloud.Modules' file handlers); no device app, nothing in the general sync. Not <see cref="Write"/>, <see cref="Calc"/> or <see cref="Show"/>: those stay the desktop apps' device ids.</summary>
+    public const string Office = "office";
+
     public static readonly IReadOnlyList<CloudApp> All =
     [
         new(Clip, "ThixClip", "Der Zwischenablage-Verlauf auf allen Geräten"),
         new(Note, "ThixNote", "Notizen auf allen Geräten"),
         new(Calendar, "ThixCalendar", "Kalender und Termine auf allen Geräten und im Browser"),
-        new(Drive, "ThixDrive", "Deine Dateien und Dokumente – im Browser und in ThixWrite, ThixCalc und ThixShow"),
+        new(Drive, "MatDrive", "Deine Dateien und Dokumente – im Browser und in ThixWrite, ThixCalc und ThixShow"),
         new(Write, "ThixWrite", "Textverarbeitung: Dokumente in der Ablage öffnen und speichern"),
         new(Calc, "ThixCalc", "Tabellenkalkulation: Arbeitsmappen in der Ablage öffnen und speichern"),
         new(Show, "ThixShow", "Präsentationen: Foliensätze in der Ablage öffnen und speichern"),
@@ -172,7 +175,7 @@ public static class CloudApps
         new(Contacts, "ThixContacts", "Kontakte und Kontaktgruppen auf allen Geräten und im Browser"),
         new(Mail, "ThixMail", "E-Mail: Konten-Einstellungen, Kontakte und Kalender aus der Cloud"),
         new(Space, "ThixSpace", "Speicheranalyse: Quellen und Analysen auf allen Geräten"),
-        new(Sync, "ThixSync", "Synchronisation und Backup: Aufträge und Verbindungen auf allen Geräten, ThixDrive als Ziel"),
+        new(Sync, "ThixSync", "Synchronisation und Backup: Aufträge und Verbindungen auf allen Geräten, MatDrive als Ziel"),
         new(Gate, "MatGate", "Remote-Verbindungen (RDP, VNC, SSH): Ordner und Verbindungen auf allen Geräten"),
         new(Pdf, "ThixPdf", "PDFs ansehen, kommentieren, ausfüllen und unterschreiben: Dokumente in der Ablage, Signaturen und Stempel auf allen Geräten"),
         new(Scribe, "ThixScribe", "Schreiben für Autorinnen und Autoren: Projekte, Manuskript, Figuren, Orte, Zeitstrahl und Denkbrett auf allen Geräten"),
@@ -190,6 +193,7 @@ public static class CloudApps
         new(Do, "MatDo", "Aufgaben: Listen, Projekte, Labels und Aufgaben auf allen Geräten"),
         new(MatBillServer, "MatBill (Server)", "Die MatBill-Instanz deines Unternehmens: Rechnungen per Mail und Sicherungen"),
         new(MatPaperServer, "MatPaper (Server)", "Die MatPaper-Instanz deines Unternehmens: Dokumente per Mail und Sicherungen"),
+        new(Office, "MatOffice", "Texte, Tabellen, Präsentationen und Datenbanken aus der Ablage im Browser öffnen"),
     ];
 
     public static CloudApp? Find(string? id) => All.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
