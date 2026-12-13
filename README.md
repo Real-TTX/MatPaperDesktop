@@ -47,7 +47,10 @@ beside each one in MatPaper's own format (`….pdf.matpaper.json`) – a MatPape
   - **public links** of a document (with an expiry, copied to the clipboard), the **e-invoice** facts (VAT id, IBAN, buyer, buyer reference) and its XML,
     owner, common area and storage location, **Nächste freie Nummer** for the archive number (hidden when MatPaper has archive numbers off), the rights of
     each document (read-only where MatPaper says so).
-- **MatCloud** (app id `paper`): the libraries are the same on every computer (never passwords or API keys).
+- **MatCloud** (app id `paper`, contract 1.30.0): the libraries are the same on every computer (never passwords or API keys); a document goes out **by mail**
+  ("Per Mail senden …" on the tab Datei) – through MatPaper for a MatPaper library (its MatSMTP or MatCloud, the tax advisor's address as the proposal), else
+  through MatCloud, else as a new mail in the mail program; a folder or NAS library is **backed up** to MatCloud as one ZIP (Einstellungen › MatCloud: daily,
+  now, restore into an empty folder as a new library; at most 2 GB, the last 10 of each computer).
 - Setup, autostart (off by default), tray / menu bar, OTA updates (optionally fully automatic), policies for administrators.
 - **Anwendung ins Tray minimieren** (Einstellungen › Allgemein, also asked when installing, on by default): on – closing the window keeps MatPaper
   running in the tray / menu bar (the library stays up to date, the tasks run); on the Mac it is in the Dock only while its window is open. Off – no

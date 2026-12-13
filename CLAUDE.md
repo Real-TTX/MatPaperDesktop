@@ -12,8 +12,8 @@ contents `blocklist.json`) –
 [docs/FORMAT.md](docs/FORMAT.md). A library lives in a **folder** here, on an **SMB share** (several computers open the same NAS library at once) or
 in **MatPaper** (its `/api/v1`; the computer signs in **in the browser** – `device/start` gives a code, the person allows it on MatPaper's page
 `/Account/Apps/Link`, `device/poll` gives the computer its own key `mp_…`, listed in MatPaper under Konto → Verbundene Apps). New documents wait in `Eingang/` (the inbox) until someone takes them over.
-**MatCloud** (sibling repository `../MatCloud`, app id `paper`, contract 1.21.0, the general sync) keeps the libraries the same on every
-device (never passwords or API keys). UI language German; code, comments and identifiers English.
+**MatCloud** (sibling repository `../MatCloud`, app id `paper`, contract 1.30.0) keeps the libraries the same on every
+device (never passwords or API keys), sends a document **by mail** – through MatPaper for a MatPaper library (`GET mail`, `POST documents/{id}/mail`, feature `mail`), else the cloud, else in the mail program – and keeps **backups** of a folder or NAS library. UI language German; code, comments and identifiers English.
 
 Stack: **.NET 10**, C#. Desktop: **Avalonia 11.3** with **MatDesktop** (the desktop toolkit of MatDesign), SQLite (Microsoft.Data.Sqlite, FTS5 for
 the full-text search), **PdfPig** (text layer, the sample PDFs), **PDFium** (bblanchon.PDFium.Win32/macOS, P/Invoke in `PdfRenderer`: pages and
@@ -39,7 +39,9 @@ thumbnails), **SkiaSharp 2.88** (images, PNG), text recognition: `Windows.Media.
     the document API in `FakeMatPaper.Documents.cs`), MatPaper's own imports, exports and connections (`MatPaperTaskTests` against the task API of the fake in
     `FakeMatPaper.Tasks.cs`, `UseTaskAdmin()`: lists, MatPaper's errors at their dotted fields, a group sent only when it changes, run now → busy →
     cancelled, the history and a log, start over, groups and their order, exports and backups, secrets only written, a non-administrator and a read key
-    refused), MatCloud against `FakeCloud` (`CloudSyncTests`),
+    refused), MatCloud against `FakeCloud` (`CloudSyncTests`; `CloudServicesTests`: a document by mail through MatCloud with its file, wrong addresses
+    and a refusing cloud, the `.eml` for the mail program, a document of a MatPaper library through MatPaper to its tax advisor and MatPaper's refusals in German,
+    a backup without the cache restored on another computer into a new folder library, a library too large, a damaged or foreign ZIP never unpacked),
     setup/autostart/updates (`PlatformTests`). No internet, no accounts.
   - `tests/MatPaper.UiTests`: the UI rendered headless (`WindowTests`: first start, tiles/list and the toolbar, the menu's names, an inbox document
     taken over, errors at the field, catalog form, saved search into the menu, files from the file dialog, keys, a MatPaper library signed in through the browser, a MatPaper library read-only where
@@ -77,7 +79,7 @@ thumbnails), **SkiaSharp 2.88** (images, PNG), text recognition: `Windows.Media.
 
 ```
 src/MatPaper.Core     (no UI) models, business layer (static classes), library format, documents, sources, infrastructure, native code
-  MatCloud/            COPY of MatCloud's contract (CloudApps.Paper, general sync, sign-in, CloudHandoff)
+  MatCloud/            COPY of MatCloud's contract 1.30.0 (CloudApps.Paper, general sync, sign-in, CloudHandoff, Mail/, Backups/)
   Models/              Document (DocumentMeta, DocumentRecord, CatalogKind/CatalogEntry, DocumentScope/Sort/Filter/Query, DocumentResults,
                        SavedSearch, AmountTotal, DocumentSuggestion), ServerFacts (DocumentViews, DocumentProcessing, RemoteFacts – MatPaper's
                        facts of a document –, StorageLocation, InboxProposals, ShareLink, ArchiveNumber), Library, Trash (TrashEntry, ScanResult, WorkProgress, ImportResult),
@@ -132,7 +134,11 @@ src/MatPaper.Core     (no UI) models, business layer (static classes), library f
                        the forms; MatPaper's field errors as BusinessException.Errors keyed by its dotted names, which the forms use as field names), TextService (background reader: library cache, MatPaper's text or here; suggestions into
                        an untouched inbox document of Eingang/), PreviewService (thumbnails in the cache, pages), SampleDocuments, SettingsService,
                        AccessPolicy (LockConfiguration, DisableCloud, DisableUpdates, DisableDelete, DisableMatPaper), CloudSyncService +
-                       CloudSyncItems, UpdateService, AutostartService, InstallService, InstallerOptions, MacAppBundle, Database
+                       CloudSyncItems, DocumentMailService (MatDesign docs/CLOUD.md 3: DraftOf, WayAsync – MatPaper for a MatPaper library that sends
+                       mail (its tax advisor as the proposal), else MatCloud when signed in and the cloud can send, else the mail program –, SendAsync(id, mail, way),
+                       WriteForMailProgramAsync = an .eml with X-Unsent), CloudBackupService (a folder or NAS library without .thixpaper/cache as one ZIP to
+                       MatCloud, by hand or daily – BackupToCloudDaily, CloudBackupTimes, run in the watch loop, a failure tried again after an hour –, at most
+                       2 GB, keep 10 per computer; RestoreAsync only into an empty folder, SHA-256 and paths checked, added as a new folder library), UpdateService, AutostartService, InstallService, InstallerOptions, MacAppBundle, Database
 src/MatPaper          the app (Avalonia): App (start, single instance, setup, tray, the task scheduler), MainWindow (title bar with the library chooser,
                        DocumentSidebar, page host with history), Pages/ (DocumentsPage: tiles or list, toolbar, actions, drop of files, drag onto a
                        tag, "Exportieren …", the inbox's filter "Wartend/Ignoriert" for MatPaper; DocumentPage: pages + form in tabs, suggestions, Übernehmen –
@@ -145,7 +151,7 @@ src/MatPaper          the app (Avalonia): App (start, single instance, setup, tr
                        tabs Import-Regeln – groups with their rules –, Export-Aufgaben, Verlauf with the log, Verbindungen; a note + "In MatPaper öffnen"
                        for a non-administrator; asks again every 3 s while something is busy) + MatPaperTaskForms (MatPaperForm base; rule form: Allgemein,
                        Quelle, Auswahl with Vorschau, Danach, Ablage, Verlauf; group form with Regeln up/down/take/release; export form backup/export;
-                       connection form with "Im Browser verbinden" for OAuth); LibrariesPage + LibraryForm (In MatPaper öffnen); TrashPage + BlocklistPage (Gesperrte Inhalte); DeleteQuestions; SettingsPage; AboutPage),
+                       connection form with "Im Browser verbinden" for OAuth); LibrariesPage + LibraryForm (In MatPaper öffnen); TrashPage + BlocklistPage (Gesperrte Inhalte); DeleteQuestions; SettingsPage – MatCloud › Sicherung nach MatCloud (daily, now, restore) –; AboutPage; DocumentPage › Datei › „Per Mail senden …“ = Dialogs/MailDialog),
                        Controls/ (DocumentSidebar, DocumentImages, NameBox, TagEditor, DateBox, PageFrame, EntryList, DataTable, ListToolbar, Pager,
                        ActionBar, FormFields with ShowErrors, MatPaperPickers: RefBox, TagChecks, CronBox, …), Dialogs/ (ChooseDialog, ConfirmDialog, FolderPicker, FilePicker,
                        BrowseDialog – MatPaper's folder, share and mailbox pickers), Tray/, Setup/, SelfTest, Snapshot,

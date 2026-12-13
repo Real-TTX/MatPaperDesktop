@@ -83,10 +83,22 @@ internal sealed partial class FakeMatPaper
         ],
     };
 
+    /// <summary>How MatPaper sends mail (feature mail): matsmtp, matcloud or none.</summary>
+    public string MailVia { get; set; } = "matcloud";
+
+    /// <summary>The tax advisor's address MatPaper knows (System › App connections).</summary>
+    public string? TaxAdvisor { get; set; } = "kanzlei@steuer.example";
+
+    /// <summary>The mail server refuses every mail with these words (502).</summary>
+    public string? RefuseMail { get; set; }
+
+    /// <summary>The mails MatPaper sent: the document id, to, cc, subject and text.</summary>
+    public List<(long Id, string To, string? Cc, string Subject, string Text)> SentMails { get; } = [];
+
     /// <summary>A MatPaper of today: every feature of the document API and archive numbers on.</summary>
     public FakeMatPaper UseCurrentMatPaper()
     {
-        foreach (var feature in new[] { "inbox", "block", "trash", "names", "share", "upload-filing", "web-view" })
+        foreach (var feature in new[] { "inbox", "block", "trash", "names", "share", "upload-filing", "web-view", "mail" })
         {
             if (!Features.Contains(feature))
             {
@@ -176,6 +188,11 @@ internal sealed partial class FakeMatPaper
         if (route == "documents" && method == HttpMethod.Post)
         {
             return await UploadAsync(request, key, cancellationToken);
+        }
+
+        if (route == "mail" && method == HttpMethod.Get && Features.Contains("mail"))
+        {
+            return Ok(new JsonObject { ["available"] = MailVia != "none", ["via"] = MailVia, ["taxAdvisor"] = TaxAdvisor });
         }
 
         if (route == "storage-locations" && method == HttpMethod.Get && Features.Contains("inbox"))
@@ -496,6 +513,38 @@ internal sealed partial class FakeMatPaper
             return document["invoice"]?["hasXml"]?.GetValue<bool>() == true
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<Invoice>XRechnung</Invoice>", Encoding.UTF8, "application/xml") }
                 : Refuse(HttpStatusCode.NotFound, "id", "It has no XML.");
+        }
+
+        if (rest == "mail" && method == HttpMethod.Post && Features.Contains("mail"))
+        {
+            if (key != WriteKey)
+            {
+                return Refuse(HttpStatusCode.Forbidden, "", "This key may only read. Make a key that may write.");
+            }
+
+            var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)) as JsonObject;
+            var to = (string?)body?["to"] ?? TaxAdvisor;
+            if (string.IsNullOrWhiteSpace(to))
+            {
+                return Refuse(HttpStatusCode.UnprocessableEntity, "to", "No address: name one, or set the tax advisor's address in MatPaper.");
+            }
+
+            if (MailVia == "none")
+            {
+                return Refuse(HttpStatusCode.ServiceUnavailable, "mail", "MatPaper sends no mail: connect MatCloud (System › App connections).");
+            }
+
+            if (RefuseMail is { } refusal)
+            {
+                return Refuse(HttpStatusCode.BadGateway, "mail", refusal);
+            }
+
+            lock (_gate)
+            {
+                SentMails.Add((id, to, (string?)body?["cc"], (string?)body?["subject"] ?? "", (string?)body?["text"] ?? ""));
+            }
+
+            return Ok(new JsonObject { ["to"] = new JsonArray(to), ["cc"] = new JsonArray(), ["via"] = MailVia });
         }
 
         if (rest == "share-links" && Features.Contains("share"))

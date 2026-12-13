@@ -81,6 +81,11 @@ public sealed record AppSettings
 
     public CloudSettings Cloud { get; init; } = new();
 
+    /// <summary>Back up the open folder or NAS library to MatCloud once a day (Einstellungen › MatCloud).</summary>
+    public bool BackupToCloudDaily { get; init; }
+
+    /// <summary>When this computer last backed up a library to MatCloud, by library id.</summary>
+    public Dictionary<Guid, DateTimeOffset> CloudBackupTimes { get; init; } = [];
 }
 
 /// <summary>The connection to MatCloud. The device token is stored protected (DPAPI / Keychain), not in here.</summary>
