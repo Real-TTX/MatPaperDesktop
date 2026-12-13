@@ -780,6 +780,34 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         _ => "projects",
     };
 
+    // ---- Mail through MatPaper (feature mail) -------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Whether MatPaper sends mail (its MatSMTP or its MatCloud); null for a MatPaper without the feature <c>mail</c> or a key that may only read.</summary>
+    internal async Task<MatPaperMailStatus?> MailStatusAsync(CancellationToken cancellationToken) =>
+        _account is { CanMail: true, CanWrite: true } ? await Client.GetMailStatusAsync(cancellationToken) : null;
+
+    /// <summary>Sends <paramref name="document"/> with its file through MatPaper; an empty <paramref name="to"/> goes to MatPaper's tax advisor. MatPaper's refusals in German.</summary>
+    internal async Task<MatPaperMailSent> SendMailAsync(DocumentRecord document, string to, string cc, string subject, string text, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Client.SendMailAsync(RemoteId(document), to, cc, subject, text, cancellationToken);
+        }
+        catch (StorageException exception) when (exception.Status is 400 or 403 or 404 or 422 or 502 or 503)
+        {
+            throw new BusinessException(exception.Status switch
+            {
+                422 => "MatPaper kennt keine Adresse: trage eine ein oder hinterlege in MatPaper die Adresse des Steuerberaters.",
+                400 => "MatPaper nimmt die Adresse nicht an: " + exception.Message,
+                403 => "Die Anmeldung dieses Computers bei MatPaper darf nur lesen.",
+                404 when exception.Field == "file" => "Die Datei des Dokuments fehlt auf dem MatPaper-Server.",
+                404 => "Der MatPaper-Server kennt das Dokument nicht (mehr).",
+                503 => "MatPaper versendet keine Mails: verbinde MatPaper unter System › App-Verbindungen mit MatCloud.",
+                _ => "MatPaper konnte die Mail nicht senden: " + exception.Message,
+            }, exception.Field is "to" or "cc" ? exception.Field : null);
+        }
+    }
+
     // ---- Public links and archive numbers --------------------------------------------------------------------------------------------------------------
 
     public async Task<IReadOnlyList<ShareLink>> ListShareLinksAsync(DocumentRecord document, CancellationToken cancellationToken)

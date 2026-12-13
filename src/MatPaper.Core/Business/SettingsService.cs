@@ -45,6 +45,7 @@ public static class SettingsService
             CurrentLibraryId = next.CurrentLibraryId,
             ThumbnailSize = Math.Clamp(next.ThumbnailSize, AppSettings.MinThumbnailSize, AppSettings.MaxThumbnailSize),
             ListView = next.ListView,
+            CloudBackupTimes = next.CloudBackupTimes,
         });
     }
 

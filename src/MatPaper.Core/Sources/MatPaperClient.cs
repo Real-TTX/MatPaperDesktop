@@ -41,12 +41,21 @@ public sealed record MatPaperAccount(long Id, string Username, string DisplayNam
     /// <summary>Title, storage location, common area and <c>createNames</c> of an upload.</summary>
     public bool HasUploadFiling => Has("upload-filing");
 
+    /// <summary>MatPaper sends a document by mail (<c>GET mail</c>, <c>POST documents/{id}/mail</c>): its MatSMTP or its MatCloud.</summary>
+    public bool CanMail => Has("mail");
+
     public bool HasArchiveNumbers => ArchiveNumbers?.Enabled != false;
 
     private bool Has(string feature) => Features?.Contains(feature) == true;
 }
 
 public sealed record MatPaperArchiveNumbers(bool Enabled, string? Format, string? Prefix, int Digits);
+
+/// <summary>Whether MatPaper sends mail (<c>GET mail</c>): <c>via</c> is matsmtp, matcloud or none; the tax advisor's address it uses when a mail names none.</summary>
+public sealed record MatPaperMailStatus(bool Available, string Via, string? TaxAdvisor);
+
+/// <summary>Where a mail through MatPaper went (<c>POST documents/{id}/mail</c>).</summary>
+public sealed record MatPaperMailSent(IReadOnlyList<string> To, IReadOnlyList<string> Cc, string Via);
 
 /// <summary>The start of the sign-in of this computer in the browser (<c>POST device/start</c>): the code the person confirms and where.</summary>
 public sealed record MatPaperDeviceStart(string DeviceCode, string UserCode, string VerificationUrl, int Interval, int ExpiresIn);
@@ -336,6 +345,14 @@ internal sealed class MatPaperClient : IDisposable
 
         File.Move(temporary, targetPath, overwrite: true);
     }
+
+    public Task<MatPaperMailStatus> GetMailStatusAsync(CancellationToken cancellationToken) => GetJsonAsync<MatPaperMailStatus>("mail", cancellationToken);
+
+    /// <summary>Sends a document with its file by mail through MatPaper; an empty <paramref name="to"/> lets MatPaper send it to the tax advisor.</summary>
+    public Task<MatPaperMailSent> SendMailAsync(long id, string? to, string? cc, string subject, string text, CancellationToken cancellationToken) =>
+        SendJsonAsync<MatPaperMailSent>(HttpMethod.Post, $"documents/{id}/mail",
+            new System.Text.Json.Nodes.JsonObject { ["to"] = string.IsNullOrWhiteSpace(to) ? null : to, ["cc"] = string.IsNullOrWhiteSpace(cc) ? null : cc, ["subject"] = subject, ["text"] = text },
+            cancellationToken);
 
     private static string Moment(DateTimeOffset moment) => Uri.EscapeDataString(moment.UtcDateTime.ToString("O"));
 

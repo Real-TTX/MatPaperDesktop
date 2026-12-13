@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using MatCloud.Contract;
+using MatCloud.Contract.Backups;
+using MatCloud.Contract.Mail;
 
 namespace MatPaper.Tests;
 
@@ -29,6 +31,21 @@ internal sealed class FakeCloud : HttpMessageHandler
 
     /// <summary>The administrator switched MatPaper off: every call of a device answers 403.</summary>
     public bool IsAppSwitchedOff { get; set; }
+
+    /// <summary>What the cloud says about mail (default: it can send).</summary>
+    public MailStatus MailStatus { get; set; } = new(true, "cloud@example.com", MailContract.MaxRecipients, MailContract.MaxMessageBytes, 200, 0);
+
+    /// <summary>The mail server refuses every mail with these words (502).</summary>
+    public string? RefuseMail { get; set; }
+
+    /// <summary>The mails the cloud sent.</summary>
+    public List<MailMessage> SentMails { get; } = [];
+
+    /// <summary>The backups of the account: what describes them, the device that sent them and their bytes.</summary>
+    public List<(BackupInfo Info, long DeviceId, byte[] Bytes)> Backups { get; } = [];
+
+    /// <summary>A download comes with a byte too many (the check of the SHA-256).</summary>
+    public bool CorruptDownloads { get; set; }
 
     public long Revision => _revision;
 
@@ -217,6 +234,78 @@ internal sealed class FakeCloud : HttpMessageHandler
                     }
 
                     return Json(HttpStatusCode.OK, new SyncPushResponse(results, _revision));
+                }
+            }
+
+            case MailContract.Status:
+                lock (_gate)
+                {
+                    return Json(HttpStatusCode.OK, MailStatus);
+                }
+
+            case MailContract.Send:
+            {
+                var mail = (await request.Content!.ReadFromJsonAsync<MailMessage>(CloudContract.Json, cancellationToken))!;
+                lock (_gate)
+                {
+                    if (!MailStatus.Available)
+                    {
+                        return Json(HttpStatusCode.ServiceUnavailable, new ApiError("Diese MatCloud versendet keine Mails."));
+                    }
+
+                    if (RefuseMail is { } refusal)
+                    {
+                        return Json(HttpStatusCode.BadGateway, new ApiError(refusal));
+                    }
+
+                    SentMails.Add(mail);
+                    return Json(HttpStatusCode.OK, new MailSent(SentMails.Count, DateTimeOffset.UtcNow));
+                }
+            }
+
+            case BackupContract.List when request.Method == HttpMethod.Get:
+                lock (_gate)
+                {
+                    var items = Backups.OrderByDescending(b => b.Info.CreatedAt).Select(b => b.Info with { OwnDevice = b.DeviceId == device.Id }).ToList();
+                    return Json(HttpStatusCode.OK, new BackupList(items, Backups.Sum(b => b.Info.Size), null, BackupContract.DefaultKeep));
+                }
+
+            case not null when path.StartsWith(BackupContract.List + "/", StringComparison.Ordinal):
+            {
+                var last = Uri.UnescapeDataString(path[(BackupContract.List.Length + 1)..]);
+                if (request.Method == HttpMethod.Put)
+                {
+                    var bytes = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
+                    var keep = int.Parse(query["keep"] ?? "10", System.Globalization.CultureInfo.InvariantCulture);
+                    lock (_gate)
+                    {
+                        var info = new BackupInfo(Guid.NewGuid().ToString("N"), last, bytes.Length, DateTimeOffset.UtcNow.AddTicks(Backups.Count), device.Name,
+                            query["encrypted"] == "true", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), true);
+                        Backups.Add((info, device.Id, bytes));
+                        foreach (var old in Backups.Where(b => b.DeviceId == device.Id).OrderByDescending(b => b.Info.CreatedAt).Skip(keep).ToList())
+                        {
+                            Backups.Remove(old);
+                        }
+
+                        return Json(HttpStatusCode.Created, info);
+                    }
+                }
+
+                lock (_gate)
+                {
+                    var found = Backups.FirstOrDefault(b => b.Info.Id == last);
+                    if (found.Info is null)
+                    {
+                        return Json(HttpStatusCode.NotFound, new ApiError("Diese Sicherung gibt es nicht (mehr)."));
+                    }
+
+                    if (request.Method == HttpMethod.Delete)
+                    {
+                        Backups.Remove(found);
+                        return new HttpResponseMessage(HttpStatusCode.NoContent);
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(CorruptDownloads ? [.. found.Bytes, 0] : found.Bytes) };
                 }
             }
 

@@ -539,6 +539,13 @@ public static class CloudSyncService
         AppStore.RemoveTombstones();
     }
 
+    /// <summary>A client of the connected account (mail, backups), or null while this computer is not connected.</summary>
+    internal static CloudClient? ConnectedClient()
+    {
+        var cloud = SettingsService.Get().Cloud;
+        return ReadToken(cloud) is { } token ? CloudClient.Create(cloud.ServerUrl, token) : null;
+    }
+
     private static string? ReadToken(CloudSettings cloud) =>
         cloud.IsConnected ? TokenStore.Read(AccountKey(cloud.ServerUrl, cloud.UserName), cloud.ProtectedToken) : null;
 

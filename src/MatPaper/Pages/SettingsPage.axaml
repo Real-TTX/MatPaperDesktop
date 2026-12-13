@@ -164,6 +164,24 @@
                     <controls:IconLabel Icon="logout" Text="Abmelden" />
                   </Button>
                 </controls:ActionBar>
+
+                <!-- Backups of the open library to MatCloud (contract 1.29.0) -->
+                <StackPanel x:Name="BackupSection" Margin="0,8,0,0">
+                  <TextBlock Text="Sicherung nach MatCloud" Theme="{StaticResource MatText.SectionTitle}" />
+                  <TextBlock Theme="{StaticResource MatText.Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
+                             Text="Die ganze Bibliothek – Dokumente, ihre Angaben, Eingang, Papierkorb und Verlauf – als eine ZIP-Datei in deinem MatCloud-Konto (höchstens 2 GB). MatCloud behält die letzten 10 dieses Computers. Zurückgeholt wird immer in einen leeren Ordner, als neue Bibliothek." />
+                  <mat:MatSettingRow Title="Täglich sichern" x:Name="BackupDailyRow" Description="Einmal am Tag die geöffnete Bibliothek, solange MatPaper läuft.">
+                    <ToggleSwitch x:Name="BackupDailySwitch" OnContent="" OffContent="" AutomationProperties.Name="Täglich nach MatCloud sichern" />
+                  </mat:MatSettingRow>
+                  <controls:ActionBar Margin="0,10,0,0">
+                    <Button x:Name="BackupNowButton" Click="OnBackupNowClick">
+                      <controls:IconLabel Icon="upload" Text="Jetzt sichern" />
+                    </Button>
+                    <Button x:Name="RestoreButton" Click="OnRestoreClick">
+                      <controls:IconLabel Icon="download" Text="Wiederherstellen …" />
+                    </Button>
+                  </controls:ActionBar>
+                </StackPanel>
               </StackPanel>
             </StackPanel>
           </TabItem>

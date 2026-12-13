@@ -92,6 +92,7 @@ public sealed class DocumentPage : UserControl
     private readonly Button _next = IconButton("chevron-right", "Nächstes Dokument (Alt+→)");
     private readonly Button _openFile = Ui.Button("external", "Mit Programm öffnen");
     private readonly Button _reveal = Ui.Button("folder-open", "Im Ordner zeigen");
+    private readonly Button _mail = Ui.Button("mail", "Per Mail senden …");
     private IReadOnlyList<long> _list = [];
     private DocumentRecord? _document;
     private DocumentSuggestion? _suggestion;
@@ -194,6 +195,7 @@ public sealed class DocumentPage : UserControl
         _plannedPath.Themed("MatText.Muted");
         _openFile.Click += async (_, _) => await OpenFileAsync(reveal: false);
         _reveal.Click += async (_, _) => await OpenFileAsync(reveal: true);
+        _mail.Click += async (_, _) => await MailAsync();
 
         // the public links of a MatPaper document (its owner)
         _createLink.Click += async (_, _) => await CreateLinkAsync();
@@ -208,7 +210,7 @@ public sealed class DocumentPage : UserControl
                 _fields.Add("Expires", "Gültig bis", _shareExpires, "Leer: ohne Ablauf.", _fileTab),
             },
         });
-        _fileTab.Content = new StackPanel { Spacing = 12, Children = { _fileFacts, _plannedPath, new ActionBar { Children = { _openFile, _reveal } }, _sharePanel } };
+        _fileTab.Content = new StackPanel { Spacing = 12, Children = { _fileFacts, _plannedPath, new ActionBar { Children = { _openFile, _reveal, _mail } }, _sharePanel } };
         _tabs.Items.Add(_generalTab);
         _tabs.Items.Add(_invoiceTab);
         _tabs.Items.Add(_textTab);
@@ -1085,6 +1087,58 @@ public sealed class DocumentPage : UserControl
             _frame.Message.Show(exception.Message, InfoSeverity.Error);
         }
     }
+
+    /// <summary>"Per Mail senden …": through MatPaper (a MatPaper library), MatCloud or the mail program (DocumentMailService).</summary>
+    private async Task MailAsync()
+    {
+        if (_document is null)
+        {
+            return;
+        }
+
+        var document = _document;
+        MailWayInfo way;
+        try
+        {
+            way = await DocumentMailService.WayAsync();
+        }
+        catch (BusinessException exception)
+        {
+            _frame.Message.Show(exception.Message, InfoSeverity.Error);
+            return;
+        }
+
+        IReadOnlyList<string>? sentTo = null;
+        string? file = null;
+        var done = await MailDialog.ShowAsync(Ui.WindowOf(this), document, DocumentMailService.DraftOf(document, way.DefaultTo), way, async mail =>
+        {
+            if (way.Way == MailWay.MailProgram)
+            {
+                file = await DocumentMailService.WriteForMailProgramAsync(document.Id, mail);
+            }
+            else
+            {
+                sentTo = await DocumentMailService.SendAsync(document.Id, mail, way.Way);
+            }
+        });
+        if (!done)
+        {
+            return;
+        }
+
+        if (sentTo is not null)
+        {
+            _frame.Message.Show($"Die Mail ist über {(way.Way == MailWay.MatPaper ? "MatPaper" : "MatCloud")} an {string.Join(", ", sentTo)} hinausgegangen.", InfoSeverity.Success);
+        }
+        else if (file is not null)
+        {
+            Ui.OpenExternal(file);
+            _frame.Message.Show("Die Mail ist in deinem Mailprogramm geöffnet.", InfoSeverity.Info);
+        }
+    }
+
+    /// <summary>The button "Per Mail senden …" (tests).</summary>
+    internal Button MailButton => _mail;
 
     private void Step(int direction)
     {

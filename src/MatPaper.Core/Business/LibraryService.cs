@@ -392,6 +392,11 @@ public static class LibraryService
             lastFullScan = AppClock.UtcNow;
             while (!session.Stopping.IsCancellationRequested)
             {
+                if (CloudBackupService.IsDue(session.Library))
+                {
+                    await CloudBackupService.RunDueAsync(session.Library, session.Stopping);
+                }
+
                 await Task.Delay(TimeSpan.FromSeconds(Math.Max(5, SettingsService.Get().WatchIntervalSeconds)), session.Stopping);
                 if (AppClock.UtcNow - lastFullScan > FullScanInterval || _status.State == LibraryState.Offline)
                 {

@@ -1,13 +1,15 @@
 using System.Globalization;
 using System.Net.Http.Headers;
 using MatCloud.Contract;
+using MatCloud.Contract.Backups;
+using MatCloud.Contract.Mail;
 
 namespace MatPaper.Core.Infrastructure;
 
 /// <summary>
 /// The HTTP calls of MatPaper to MatCloud: a thin wrapper around <see cref="MatCloudClient"/> (the copied contract) for the sign-in, the account
 /// and the general sync (<see cref="SyncContract"/>, app <see cref="CloudApps.Paper"/>). One instance per server and token. Only
-/// <see cref="Business.CloudSyncService"/> uses it. Errors are <see cref="CloudException"/> of the contract.
+/// <see cref="Business.CloudSyncService"/>, <see cref="Business.DocumentMailService"/> and <see cref="Business.CloudBackupService"/> use it. Errors are <see cref="CloudException"/> of the contract.
 /// </summary>
 internal sealed class CloudClient : IDisposable
 {
@@ -46,6 +48,18 @@ internal sealed class CloudClient : IDisposable
 
     public Task<SyncPushResponse> PushAsync(SyncPushRequest request, CancellationToken cancellationToken) =>
         _client.PushAsync(request, cancellationToken);
+
+    public Task<MailStatus> GetMailStatusAsync(CancellationToken cancellationToken) => _client.GetMailStatusAsync(cancellationToken);
+
+    public Task<MailSent> SendMailAsync(MailMessage message, CancellationToken cancellationToken) => _client.SendMailAsync(message, cancellationToken);
+
+    public Task<BackupList> ListBackupsAsync(CancellationToken cancellationToken) => _client.ListBackupsAsync(cancellationToken);
+
+    public Task<BackupInfo> UploadBackupAsync(string name, Stream content, int keep, CancellationToken cancellationToken) =>
+        _client.UploadBackupAsync(name, content, cancellationToken, keep);
+
+    public Task DownloadBackupAsync(string id, Stream destination, CancellationToken cancellationToken) =>
+        _client.DownloadBackupAsync(id, destination, cancellationToken);
 
     public void Dispose() => _client.Dispose();
 
