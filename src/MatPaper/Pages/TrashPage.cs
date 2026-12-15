@@ -13,23 +13,23 @@ namespace MatPaper.Pages;
 /// </summary>
 public sealed class TrashPage : UserControl
 {
-    private readonly PageFrame _frame = new("Papierkorb", "Gelöschte Dokumente mit ihren Angaben – bis der Papierkorb geleert wird. Er gehört zur Bibliothek, jeder Computer sieht denselben.");
+    private readonly PageFrame _frame = new(T("Papierkorb", "Trash"), T("Gelöschte Dokumente mit ihren Angaben – bis der Papierkorb geleert wird. Er gehört zur Bibliothek, jeder Computer sieht denselben.", "Deleted documents with their details – until the trash is emptied. It belongs to the library; every computer sees the same one."));
     private readonly EntryList<TrashEntry> _list;
-    private readonly Button _restore = Ui.Button("restore", "Wiederherstellen", "MatButton.Primary");
-    private readonly Button _empty = Ui.Button("trash", "Papierkorb leeren", "MatButton.Danger");
-    private readonly Button _blocked = Ui.Button("x-circle", "Gesperrte Inhalte");
+    private readonly Button _restore = Ui.Button("restore", T("Wiederherstellen", "Restore"), "MatButton.Primary");
+    private readonly Button _empty = Ui.Button("trash", T("Papierkorb leeren", "Empty trash"), "MatButton.Danger");
+    private readonly Button _blocked = Ui.Button("x-circle", T("Gesperrte Inhalte", "Blocked content"));
     private IReadOnlyList<TrashEntry> _entries = [];
 
     public TrashPage()
     {
-        _list = new EntryList<TrashEntry>("Im Papierkorb suchen", "Papierkorb", () => _entries,
+        _list = new EntryList<TrashEntry>(T("Im Papierkorb suchen", "Search the trash"), T("Papierkorb", "Trash"), () => _entries,
             (entry, search) => EntryList<TrashEntry>.Has(entry.Title, search) || EntryList<TrashEntry>.Has(entry.OriginalPath, search), entry => entry.Id);
         _list.Table
-            .AddColumn("Dokument", "3*", entry => DataTable<TrashEntry>.TextCell(entry.Title, isStrong: true))
-            .AddColumn("Lag unter", "4*", entry => DataTable<TrashEntry>.TextCell(entry.OriginalPath, "Mat.TextMuted"))
-            .AddColumn("Größe", "100", entry => DataTable<TrashEntry>.TextCell(Formats.Bytes(entry.Size)), alignRight: true)
-            .AddColumn("Gelöscht", "150", entry => DataTable<TrashEntry>.TextCell(Formats.When(entry.DeletedDate)));
-        _list.Table.EmptyText = "Der Papierkorb ist leer.";
+            .AddColumn(T("Dokument", "Document"), "3*", entry => DataTable<TrashEntry>.TextCell(entry.Title, isStrong: true))
+            .AddColumn(T("Lag unter", "Was in"), "4*", entry => DataTable<TrashEntry>.TextCell(entry.OriginalPath, "Mat.TextMuted"))
+            .AddColumn(T("Größe", "Size"), "100", entry => DataTable<TrashEntry>.TextCell(Formats.Bytes(entry.Size)), alignRight: true)
+            .AddColumn(T("Gelöscht", "Deleted"), "150", entry => DataTable<TrashEntry>.TextCell(Formats.When(entry.DeletedDate)));
+        _list.Table.EmptyText = T("Der Papierkorb ist leer.", "The trash is empty.");
         _list.Table.SelectionChanged += (_, _) => UpdateActions();
         _restore.Click += async (_, _) =>
         {
@@ -38,18 +38,18 @@ public sealed class TrashPage : UserControl
                 await RunAsync(async () =>
                 {
                     await DocumentService.RestoreAsync([entry]);
-                    return $"„{entry.Title}“ ist zurück.";
+                    return F("„{0}“ ist zurück.", "“{0}” is back.", entry.Title);
                 });
             }
         };
         _empty.Click += async (_, _) =>
         {
-            if (await ConfirmDialog.AskAsync(Ui.WindowOf(this), "Papierkorb leeren?", $"{_entries.Count} Dokumente werden endgültig gelöscht – auf allen Computern.", "Endgültig löschen", isDestructive: true))
+            if (await ConfirmDialog.AskAsync(Ui.WindowOf(this), T("Papierkorb leeren?", "Empty the trash?"), F("{0} Dokumente werden endgültig gelöscht – auf allen Computern.", "{0} documents will be deleted for good – on every computer.", _entries.Count), T("Endgültig löschen", "Delete for good"), isDestructive: true))
             {
                 await RunAsync(async () =>
                 {
                     await DocumentService.EmptyTrashAsync();
-                    return "Der Papierkorb ist leer.";
+                    return T("Der Papierkorb ist leer.", "The trash is empty.");
                 });
             }
         };
@@ -87,15 +87,15 @@ public sealed class TrashPage : UserControl
         UpdateActions();
         var inMatPaper = LibraryService.Current is { Kind: LibraryKind.MatPaper };
         _frame.Subtitle = DocumentService.HasTrash && !DocumentService.CanEmptyTrash
-            ? "Der Papierkorb des MatPaper-Servers: gelöschte Dokumente mit ihren Angaben. Wiederherstellen holt sie zurück."
-            : "Gelöschte Dokumente mit ihren Angaben – bis der Papierkorb geleert wird. Er gehört zur Bibliothek, jeder Computer sieht denselben.";
+            ? T("Der Papierkorb des MatPaper-Servers: gelöschte Dokumente mit ihren Angaben. Wiederherstellen holt sie zurück.", "The MatPaper server’s trash: deleted documents with their details. Restore brings them back.")
+            : T("Gelöschte Dokumente mit ihren Angaben – bis der Papierkorb geleert wird. Er gehört zur Bibliothek, jeder Computer sieht denselben.", "Deleted documents with their details – until the trash is emptied. It belongs to the library; every computer sees the same one.");
         if (!DocumentService.HasTrash && LibraryService.Current is not null)
         {
-            _frame.Message.Show("Diese Bibliothek hat hier keinen Papierkorb (eine MatPaper-Bibliothek löscht auf dem MatPaper-Server).", InfoSeverity.Info);
+            _frame.Message.Show(T("Diese Bibliothek hat hier keinen Papierkorb (eine MatPaper-Bibliothek löscht auf dem MatPaper-Server).", "This library has no trash here (a MatPaper library deletes on the MatPaper server)."), InfoSeverity.Info);
         }
         else if (inMatPaper && !DocumentService.CanEmptyTrash)
         {
-            _frame.Message.Show("Der MatPaper-Server leert seinen Papierkorb nicht: gelöschte Dokumente bleiben dort, bis jemand sie wiederherstellt.", InfoSeverity.Info);
+            _frame.Message.Show(T("Der MatPaper-Server leert seinen Papierkorb nicht: gelöschte Dokumente bleiben dort, bis jemand sie wiederherstellt.", "The MatPaper server doesn’t empty its trash: deleted documents stay there until someone restores them."), InfoSeverity.Info);
         }
     }
 

@@ -47,11 +47,11 @@ public abstract class MatPaperForm : UserControl
 
     internal TabControl Tabs { get; } = new();
 
-    internal Button SaveButton { get; } = Ui.Button("save", "Speichern", "MatButton.Primary");
+    internal Button SaveButton { get; } = Ui.Button("save", T("Speichern", "Save"), "MatButton.Primary");
 
-    internal Button BackButton { get; } = Ui.Button("back", "Zurück");
+    internal Button BackButton { get; } = Ui.Button("back", T("Zurück", "Back"));
 
-    internal Button DeleteButton { get; } = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    internal Button DeleteButton { get; } = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
 
     protected MatPaperTaskChoices Choices { get; private set; } = new();
 
@@ -102,7 +102,7 @@ public abstract class MatPaperForm : UserControl
         }
     }
 
-    protected Task<bool> ConfirmAsync(string title, string text) => ConfirmDialog.AskAsync(Ui.WindowOf(this), title, text, "Löschen", isDestructive: true);
+    protected Task<bool> ConfirmAsync(string title, string text) => ConfirmDialog.AskAsync(Ui.WindowOf(this), title, text, T("Löschen", "Delete"), isDestructive: true);
 
     /// <summary>A labelled field on a tab, registered under MatPaper's name of it (<c>mail.host</c>) and under any further names (<paramref name="aliases"/>).</summary>
     protected MatFormField Field(string name, string label, Control content, TabItem tab, string? hint = null, params string[] aliases)
@@ -147,7 +147,7 @@ public abstract class MatPaperForm : UserControl
 
     protected Button BrowseButton(Func<Task> pick)
     {
-        var button = Ui.Button("folder-open", "Durchsuchen …");
+        var button = Ui.Button("folder-open", T("Durchsuchen …", "Browse …"));
         button.Margin = new Thickness(8, 0, 0, 0);
         button.Click += async (_, _) => await pick();
         return button;
@@ -174,29 +174,29 @@ public abstract class MatPaperForm : UserControl
 /// <summary>The runs of a MatPaper task with the log of the chosen one, and (for a rule or group) the documents it brought in.</summary>
 internal sealed class MatPaperHistoryView : StackPanel
 {
-    private readonly DataTable<MatPaperTaskRun> _runs = new("Läufe") { Height = 210 };
+    private readonly DataTable<MatPaperTaskRun> _runs = new(T("Läufe", "Runs")) { Height = 210 };
     private readonly SelectableTextBlock _log = new() { TextWrapping = TextWrapping.Wrap, FontSize = MatTokens.Type.FsSm };
-    private readonly DataTable<MatPaperImportedDocument> _documents = new("Geholte Dokumente") { Height = 170 };
-    private readonly TextBlock _documentsTitle = FormFields.Section("Geholte Dokumente");
+    private readonly DataTable<MatPaperImportedDocument> _documents = new(T("Geholte Dokumente", "Fetched documents")) { Height = 170 };
+    private readonly TextBlock _documentsTitle = FormFields.Section(T("Geholte Dokumente", "Fetched documents"));
 
     public MatPaperHistoryView()
     {
         _runs
-            .AddColumn("Gestartet", "150", run => DataTable<MatPaperTaskRun>.TextCell(Formats.When(run.StartedAt)))
-            .AddColumn("Zustand", "150", run => MatPaperTexts.StatePill(run.State, MatPaperTexts.StateName(run.State)))
-            .AddColumn("Dauer", "100", run => DataTable<MatPaperTaskRun>.TextCell(run.DurationSeconds is { } seconds ? Formats.Duration(TimeSpan.FromSeconds(seconds)) : "–", "Mat.TextMuted"))
-            .AddColumn("Dokumente", "100", run => DataTable<MatPaperTaskRun>.TextCell(Formats.Count(run.ItemsProcessed)), alignRight: true)
-            .AddColumn("Art", "2*", run => DataTable<MatPaperTaskRun>.TextCell(MatPaperTexts.RunKind(run.Kind), "Mat.TextMuted"));
-        _runs.EmptyText = "Noch kein Lauf.";
+            .AddColumn(T("Gestartet", "Started"), "150", run => DataTable<MatPaperTaskRun>.TextCell(Formats.When(run.StartedAt)))
+            .AddColumn(T("Zustand", "Status"), "150", run => MatPaperTexts.StatePill(run.State, MatPaperTexts.StateName(run.State)))
+            .AddColumn(T("Dauer", "Duration"), "100", run => DataTable<MatPaperTaskRun>.TextCell(run.DurationSeconds is { } seconds ? Formats.Duration(TimeSpan.FromSeconds(seconds)) : "–", "Mat.TextMuted"))
+            .AddColumn(T("Dokumente", "Documents"), "100", run => DataTable<MatPaperTaskRun>.TextCell(Formats.Count(run.ItemsProcessed)), alignRight: true)
+            .AddColumn(T("Art", "Type"), "2*", run => DataTable<MatPaperTaskRun>.TextCell(MatPaperTexts.RunKind(run.Kind), "Mat.TextMuted"));
+        _runs.EmptyText = T("Noch kein Lauf.", "No runs yet.");
         _runs.SelectionChanged += async (_, _) => await ShowLogAsync();
         _documents
-            .AddColumn("Dokument", "3*", document => DataTable<MatPaperImportedDocument>.TextCell(document.Title, isStrong: true))
-            .AddColumn("Geholt", "160", document => DataTable<MatPaperImportedDocument>.TextCell(Formats.When(document.Added), "Mat.TextMuted"));
-        _documents.EmptyText = "Noch kein Dokument.";
+            .AddColumn(T("Dokument", "Document"), "3*", document => DataTable<MatPaperImportedDocument>.TextCell(document.Title, isStrong: true))
+            .AddColumn(T("Geholt", "Fetched"), "160", document => DataTable<MatPaperImportedDocument>.TextCell(Formats.When(document.Added), "Mat.TextMuted"));
+        _documents.EmptyText = T("Noch kein Dokument.", "No documents yet.");
         _log.Use(TextBlock.FontFamilyProperty, "Mat.Mono");
-        AutomationProperties.SetName(_log, "Protokoll des Laufs");
+        AutomationProperties.SetName(_log, T("Protokoll des Laufs", "Log of the run"));
         Children.Add(_runs);
-        Children.Add(FormFields.Section("Protokoll"));
+        Children.Add(FormFields.Section(T("Protokoll", "Log")));
         Children.Add(Ui.Card(new ScrollViewer { Content = _log, MaxHeight = 200 }, new Thickness(14, 12)));
         Children.Add(_documentsTitle);
         Children.Add(_documents);
@@ -215,7 +215,7 @@ internal sealed class MatPaperHistoryView : StackPanel
             if (documents is not null)
             {
                 var brought = await documents();
-                _documentsTitle.Text = $"Geholte Dokumente ({Formats.Count(brought.Total)})";
+                _documentsTitle.Text = F("Geholte Dokumente ({0})", "Fetched documents ({0})", Formats.Count(brought.Total));
                 _documents.SetItems(brought.Items, document => document.Id, selectFirst: false);
             }
         }
@@ -236,7 +236,7 @@ internal sealed class MatPaperHistoryView : StackPanel
         try
         {
             var full = await MatPaperTaskService.GetRunAsync(run.Id);
-            _log.Text = string.IsNullOrWhiteSpace(full.Log) ? "(kein Protokoll)" : full.Log;
+            _log.Text = string.IsNullOrWhiteSpace(full.Log) ? T("(kein Protokoll)", "(no log)") : full.Log;
         }
         catch (BusinessException exception)
         {
@@ -259,17 +259,17 @@ public sealed class MatPaperRuleForm : MatPaperForm
     private static readonly string[] MailActionKeys = ["none", "move", "delete"];
     private static readonly int[] Windows = [200, 500, 1000, 2000, 5000];
 
-    private readonly TabItem _general = new() { Header = "Allgemein" };
-    private readonly TabItem _source = new() { Header = "Quelle" };
-    private readonly TabItem _selection = new() { Header = "Auswahl" };
-    private readonly TabItem _after = new() { Header = "Danach" };
-    private readonly TabItem _filing = new() { Header = "Ablage" };
-    private readonly TabItem _history = new() { Header = "Verlauf" };
+    private readonly TabItem _general = new() { Header = T("Allgemein", "General") };
+    private readonly TabItem _source = new() { Header = T("Quelle", "Source") };
+    private readonly TabItem _selection = new() { Header = T("Auswahl", "Selection") };
+    private readonly TabItem _after = new() { Header = T("Danach", "Afterwards") };
+    private readonly TabItem _filing = new() { Header = T("Ablage", "Filing") };
+    private readonly TabItem _history = new() { Header = T("Verlauf", "History") };
 
     private readonly TextBox _name = new();
-    private readonly ComboBox _type = new() { MinWidth = 260, ItemsSource = new[] { "Ordner des Servers", "IMAP-Postfach", "POP3-Postfach", "Netzwerkfreigabe (SMB)" } };
+    private readonly ComboBox _type = new() { MinWidth = 260, ItemsSource = new[] { T("Ordner des Servers", "Server folder"), T("IMAP-Postfach", "IMAP mailbox"), T("POP3-Postfach", "POP3 mailbox"), T("Netzwerkfreigabe (SMB)", "Network share (SMB)") } };
     private readonly ToggleSwitch _enabled = new();
-    private readonly RefBox _group = new("Gruppe");
+    private readonly RefBox _group = new(T("Gruppe", "Group"));
     private readonly CronBox _cron = new();
     private readonly MatFormField _cronField;
     private readonly TextBlock _groupScheduleNote = Note();
@@ -279,7 +279,7 @@ public sealed class MatPaperRuleForm : MatPaperForm
     private readonly StackPanel _mailSource;
     private readonly StackPanel _smbSource;
     private readonly TextBox _sourcePath = new() { Watermark = "/import/scanner" };
-    private readonly RefBox _mailConnection = new("Verbindung des Postfachs", 280);
+    private readonly RefBox _mailConnection = new(T("Verbindung des Postfachs", "Mailbox connection"), 280);
     private readonly StackPanel _mailServer;
     private readonly TextBox _mailHost = new() { Watermark = "imap.example.com" };
     private readonly NumericUpDown _mailPort = new() { Minimum = 1, Maximum = 65535, FormatString = "0", Width = 140 };
@@ -288,15 +288,15 @@ public sealed class MatPaperRuleForm : MatPaperForm
     private readonly TextBox _mailPassword = new() { PasswordChar = '●' };
     private readonly TextBox _mailFolder = new() { Watermark = "INBOX" };
     private readonly MatFormField _mailFolderField;
-    private readonly RefBox _smbConnection = new("Verbindung der Freigabe", 280);
+    private readonly RefBox _smbConnection = new(T("Verbindung der Freigabe", "Share connection"), 280);
     private readonly StackPanel _smbServer;
     private readonly TextBox _smbHost = new() { Watermark = "nas.local" };
     private readonly TextBox _smbDomain = new();
     private readonly TextBox _smbUser = new();
     private readonly TextBox _smbPassword = new() { PasswordChar = '●' };
     private readonly TextBox _smbShare = new() { Watermark = "Scans" };
-    private readonly TextBox _smbPath = new() { Watermark = "Eingang" };
-    private readonly Button _test = Ui.Button("plug", "Verbindung testen");
+    private readonly TextBox _smbPath = new() { Watermark = T("Eingang", "Inbox") };
+    private readonly Button _test = Ui.Button("plug", T("Verbindung testen", "Test connection"));
     private readonly TextBlock _testResult = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
 
     private readonly StackPanel _fileFilter;
@@ -305,68 +305,68 @@ public sealed class MatPaperRuleForm : MatPaperForm
     private readonly ToggleSwitch _recursive = new();
     private readonly ToggleSwitch _onlyUnread = new();
     private readonly MatSettingRow _onlyUnreadRow;
-    private readonly TextBox _fromFilter = new() { Watermark = "rechnung@, billing@" };
+    private readonly TextBox _fromFilter = new() { Watermark = T("rechnung@, billing@", "invoices@, billing@") };
     private readonly TextBox _toFilter = new();
     private readonly TextBox _subjectFilter = new();
     private readonly TextBox _senderRegex = new();
     private readonly TextBox _subjectRegex = new();
-    private readonly ComboBox _filterWhere = new() { MinWidth = 220, ItemsSource = new[] { "Wie es am besten geht", "Auf dem Server", "Auf dem MatPaper-Server" } };
+    private readonly ComboBox _filterWhere = new() { MinWidth = 220, ItemsSource = new[] { T("Wie es am besten geht", "Whichever works best"), T("Auf dem Server", "On the server"), T("Auf dem MatPaper-Server", "On the MatPaper server") } };
     private readonly TextBox _extensions = new() { Watermark = ".pdf,.png,.jpg" };
     private readonly ToggleSwitch _bodyAsPdf = new();
-    private readonly ComboBox _lookback = new() { MinWidth = 220, ItemsSource = new[] { "Alles", "Die letzten Tage", "Ab einem Datum" } };
+    private readonly ComboBox _lookback = new() { MinWidth = 220, ItemsSource = new[] { T("Alles", "Everything"), T("Die letzten Tage", "The last days"), T("Ab einem Datum", "From a date") } };
     private readonly NumericUpDown _lookbackDays = new() { Minimum = 1, Maximum = 36500, FormatString = "0", Width = 140 };
-    private readonly DateBox _lookbackDate = new("Ab dem Datum");
+    private readonly DateBox _lookbackDate = new(T("Ab dem Datum", "From the date"));
     private readonly MatFormField _lookbackDaysField;
     private readonly MatFormField _lookbackDateField;
     private readonly NumericUpDown _maxPerRun = new() { Minimum = 0, Maximum = 100000, FormatString = "0", Width = 140 };
-    private readonly ComboBox _window = new() { MinWidth = 160, ItemsSource = new[] { "Neueste 200", "Neueste 500", "Neueste 1.000", "Neueste 2.000", "Neueste 5.000" }, SelectedIndex = 1 };
-    private readonly Button _preview = Ui.Button("eye", "Vorschau");
+    private readonly ComboBox _window = new() { MinWidth = 160, ItemsSource = new[] { T("Neueste 200", "Newest 200"), T("Neueste 500", "Newest 500"), T("Neueste 1.000", "Newest 1,000"), T("Neueste 2.000", "Newest 2,000"), T("Neueste 5.000", "Newest 5,000") }, SelectedIndex = 1 };
+    private readonly Button _preview = Ui.Button("eye", T("Vorschau", "Preview"));
     private readonly TextBlock _previewResult = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) };
-    private readonly DataTable<MatPaperPreviewItem> _previewTable = new("Vorschau") { Height = 200, IsVisible = false };
+    private readonly DataTable<MatPaperPreviewItem> _previewTable = new(T("Vorschau", "Preview")) { Height = 200, IsVisible = false };
 
     private readonly StackPanel _fileAfter;
     private readonly StackPanel _mailAfter;
-    private readonly ComboBox _fileAction = new() { MinWidth = 240, ItemsSource = new[] { "Liegen lassen", "Löschen", "Verschieben" } };
+    private readonly ComboBox _fileAction = new() { MinWidth = 240, ItemsSource = new[] { T("Liegen lassen", "Leave it"), T("Löschen", "Delete"), T("Verschieben", "Move") } };
     private readonly TextBox _moveToPath = new();
     private readonly MatFormField _moveToPathField;
     private readonly ToggleSwitch _markSeen = new();
     private readonly ToggleSwitch _flag = new();
     private readonly MatSettingRow _flagRow;
-    private readonly ComboBox _mailAction = new() { MinWidth = 240, ItemsSource = new[] { "Im Postfach lassen", "In einen Ordner verschieben", "Löschen" } };
-    private readonly TextBox _moveToFolder = new() { Watermark = "Erledigt" };
+    private readonly ComboBox _mailAction = new() { MinWidth = 240, ItemsSource = new[] { T("Im Postfach lassen", "Leave in the mailbox"), T("In einen Ordner verschieben", "Move to a folder"), T("Löschen", "Delete") } };
+    private readonly TextBox _moveToFolder = new() { Watermark = T("Erledigt", "Done") };
     private readonly MatFormField _moveToFolderField;
 
     private readonly TextBlock _groupFilingNote = Note();
-    private readonly RefBox _location = new("Speicherort");
-    private readonly RefBox _correspondent = new("Korrespondent");
-    private readonly RefBox _documentType = new("Dokumenttyp");
-    private readonly RefBox _project = new("Projekt");
+    private readonly RefBox _location = new(T("Speicherort", "Storage location"));
+    private readonly RefBox _correspondent = new(T("Korrespondent", "Correspondent"));
+    private readonly RefBox _documentType = new(T("Dokumenttyp", "Document type"));
+    private readonly RefBox _project = new(T("Projekt", "Project"));
     private readonly TagChecks _tags = new("Tags");
-    private readonly RefBox _owner = new("Besitzer");
+    private readonly RefBox _owner = new(T("Besitzer", "Owner"));
     private readonly ToggleSwitch _isCommon = new();
     private readonly ToggleSwitch _skipInbox = new();
     private readonly Border _filingSwitches;
 
     private readonly MatPaperHistoryView _runs = new();
-    private readonly Button _runNow = Ui.Button("play", "Jetzt ausführen");
+    private readonly Button _runNow = Ui.Button("play", T("Jetzt ausführen", "Run now"));
     private MatPaperImportRule _rule = new();
 
     public MatPaperRuleForm()
-        : base("Neue Import-Regel")
+        : base(T("Neue Import-Regel", "New import rule"))
     {
         AutomationProperties.SetName(_name, "Name");
-        AutomationProperties.SetName(_type, "Art");
-        AutomationProperties.SetName(_sourcePath, "Ordner des Servers");
+        AutomationProperties.SetName(_type, T("Art", "Type"));
+        AutomationProperties.SetName(_sourcePath, T("Ordner des Servers", "Server folder"));
         AutomationProperties.SetName(_mailHost, "Server");
-        AutomationProperties.SetName(_mailUser, "Benutzername");
-        AutomationProperties.SetName(_mailPassword, "Passwort");
-        AutomationProperties.SetName(_mailFolder, "Ordner im Postfach");
+        AutomationProperties.SetName(_mailUser, T("Benutzername", "User name"));
+        AutomationProperties.SetName(_mailPassword, T("Passwort", "Password"));
+        AutomationProperties.SetName(_mailFolder, T("Ordner im Postfach", "Mailbox folder"));
         AutomationProperties.SetName(_smbHost, "Server");
-        AutomationProperties.SetName(_smbShare, "Freigabe");
-        AutomationProperties.SetName(_smbPath, "Pfad");
-        AutomationProperties.SetName(_pattern, "Dateien");
-        AutomationProperties.SetName(_lookback, "Zeitraum");
-        AutomationProperties.SetName(_window, "Umfang der Vorschau");
+        AutomationProperties.SetName(_smbShare, T("Freigabe", "Share"));
+        AutomationProperties.SetName(_smbPath, T("Pfad", "Path"));
+        AutomationProperties.SetName(_pattern, T("Dateien", "Files"));
+        AutomationProperties.SetName(_lookback, T("Zeitraum", "Period"));
+        AutomationProperties.SetName(_window, T("Umfang der Vorschau", "Preview scope"));
         _type.SelectionChanged += (_, _) => ShowKind();
         _group.SelectionChanged += (_, _) => ShowKind();
         _mailConnection.SelectionChanged += (_, _) => ShowKind();
@@ -376,85 +376,85 @@ public sealed class MatPaperRuleForm : MatPaperForm
         _mailAction.SelectionChanged += (_, _) => ShowKind();
 
         // Allgemein
-        _cronField = Field("cron", "Zeitplan", _cron, _general, "Die fünf Cron-Felder (Minute, Stunde, Tag, Monat, Wochentag). Leer: nur von Hand.");
+        _cronField = Field("cron", T("Zeitplan", "Schedule"), _cron, _general, T("Die fünf Cron-Felder (Minute, Stunde, Tag, Monat, Wochentag). Leer: nur von Hand.", "The five cron fields (minute, hour, day, month, weekday). Empty: by hand only."));
         _general.Content = Panel(
-            Field("name", "Name", _name, _general, "So heißt die Regel auf dem MatPaper-Server, z. B. „Rechnungen Postfach“."),
-            FormFields.Pair(Field("type", "Art", _type, _general), Field("groupId", "Gruppe", _group, _general, "Eine Gruppe teilt Ziel und Zeitplan; ihre Regeln laufen der Reihe nach.")),
+            Field("name", "Name", _name, _general, T("So heißt die Regel auf dem MatPaper-Server, z. B. „Rechnungen Postfach“.", "The rule’s name on the MatPaper server, e.g. “Invoices mailbox”.")),
+            FormFields.Pair(Field("type", T("Art", "Type"), _type, _general), Field("groupId", T("Gruppe", "Group"), _group, _general, T("Eine Gruppe teilt Ziel und Zeitplan; ihre Regeln laufen der Reihe nach.", "A group shares target and schedule; its rules run one after another."))),
             _cronField,
             _groupScheduleNote,
-            Switches(FormFields.SwitchRow("Eingeschaltet", "Aus: Die Regel läuft nur, wenn du „Jetzt ausführen“ wählst.", _enabled)));
+            Switches(FormFields.SwitchRow(T("Eingeschaltet", "Enabled"), T("Aus: Die Regel läuft nur, wenn du „Jetzt ausführen“ wählst.", "Off: the rule runs only when you choose “Run now”."), _enabled)));
 
         // Quelle
-        _fileSource = Panel(Field("filesystem.sourcePath", "Ordner des Servers", WithButton(_sourcePath, BrowseButton(() => BrowseAsync("local-folders", _sourcePath, "Ordner des Servers wählen"))), _source,
-            "Ein Ordner, den der MatPaper-Server bei sich sieht (ein Scanner speichert hinein)."));
+        _fileSource = Panel(Field("filesystem.sourcePath", T("Ordner des Servers", "Server folder"), WithButton(_sourcePath, BrowseButton(() => BrowseAsync("local-folders", _sourcePath, T("Ordner des Servers wählen", "Choose a server folder")))), _source,
+            T("Ein Ordner, den der MatPaper-Server bei sich sieht (ein Scanner speichert hinein).", "A folder the MatPaper server sees on its own machine (a scanner saves into it).")));
         _mailServer = Panel(
             FormFields.Pair(Field("mail.host", "Server", _mailHost, _source), Field("mail.port", "Port", _mailPort, _source)),
-            FormFields.Pair(Field("mail.username", "Benutzername", _mailUser, _source), Field("mail.password", "Passwort", _mailPassword, _source, "Bleibt auf dem MatPaper-Server; leer lassen behält das gespeicherte.")),
-            Switches(FormFields.SwitchRow("Verschlüsselt (SSL/TLS)", null, _mailSsl)));
-        _mailFolderField = Field("mail.folder", "Ordner im Postfach", WithButton(_mailFolder, BrowseButton(() => BrowseAsync("mail-folders", _mailFolder, "Ordner des Postfachs wählen"))), _source);
-        _mailSource = Panel(Field("mail.connectionId", "Verbindung", _mailConnection, _source, "Eine gespeicherte Verbindung (Verbindungen) – oder eigene Angaben."), _mailServer, _mailFolderField);
+            FormFields.Pair(Field("mail.username", T("Benutzername", "User name"), _mailUser, _source), Field("mail.password", T("Passwort", "Password"), _mailPassword, _source, T("Bleibt auf dem MatPaper-Server; leer lassen behält das gespeicherte.", "Stays on the MatPaper server; leave it empty to keep the saved one."))),
+            Switches(FormFields.SwitchRow(T("Verschlüsselt (SSL/TLS)", "Encrypted (SSL/TLS)"), null, _mailSsl)));
+        _mailFolderField = Field("mail.folder", T("Ordner im Postfach", "Mailbox folder"), WithButton(_mailFolder, BrowseButton(() => BrowseAsync("mail-folders", _mailFolder, T("Ordner des Postfachs wählen", "Choose a mailbox folder")))), _source);
+        _mailSource = Panel(Field("mail.connectionId", T("Verbindung", "Connection"), _mailConnection, _source, T("Eine gespeicherte Verbindung (Verbindungen) – oder eigene Angaben.", "A saved connection (Connections) – or your own details.")), _mailServer, _mailFolderField);
         _smbServer = Panel(
-            FormFields.Pair(Field("smb.host", "Server", _smbHost, _source), Field("smb.domain", "Domäne", _smbDomain, _source)),
-            FormFields.Pair(Field("smb.username", "Benutzername", _smbUser, _source), Field("smb.password", "Passwort", _smbPassword, _source, "Bleibt auf dem MatPaper-Server; leer lassen behält das gespeicherte.")));
+            FormFields.Pair(Field("smb.host", "Server", _smbHost, _source), Field("smb.domain", T("Domäne", "Domain"), _smbDomain, _source)),
+            FormFields.Pair(Field("smb.username", T("Benutzername", "User name"), _smbUser, _source), Field("smb.password", T("Passwort", "Password"), _smbPassword, _source, T("Bleibt auf dem MatPaper-Server; leer lassen behält das gespeicherte.", "Stays on the MatPaper server; leave it empty to keep the saved one."))));
         _smbSource = Panel(
-            Field("smb.connectionId", "Verbindung", _smbConnection, _source, "Eine gespeicherte Verbindung (Verbindungen) – oder eigene Angaben."),
+            Field("smb.connectionId", T("Verbindung", "Connection"), _smbConnection, _source, T("Eine gespeicherte Verbindung (Verbindungen) – oder eigene Angaben.", "A saved connection (Connections) – or your own details.")),
             _smbServer,
             FormFields.Pair(
-                Field("smb.share", "Freigabe", WithButton(_smbShare, BrowseButton(() => BrowseAsync("smb-shares", _smbShare, "Freigabe wählen"))), _source),
-                Field("smb.path", "Pfad in der Freigabe", WithButton(_smbPath, BrowseButton(() => BrowseAsync("smb-folders", _smbPath, "Ordner der Freigabe wählen"))), _source)));
+                Field("smb.share", T("Freigabe", "Share"), WithButton(_smbShare, BrowseButton(() => BrowseAsync("smb-shares", _smbShare, T("Freigabe wählen", "Choose a share")))), _source),
+                Field("smb.path", T("Pfad in der Freigabe", "Path in the share"), WithButton(_smbPath, BrowseButton(() => BrowseAsync("smb-folders", _smbPath, T("Ordner der Freigabe wählen", "Choose a folder of the share")))), _source)));
         _test.Click += async (_, _) => await TestAsync();
         _testResult.Themed("MatText.Muted");
         _source.Content = Panel(_groupSourceNote, _fileSource, _mailSource, _smbSource,
             new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { Ui.Docked(_test, Dock.Left), _testResult } });
 
         // Auswahl
-        _onlyUnreadRow = FormFields.SwitchRow("Nur ungelesene Mails", null, _onlyUnread);
+        _onlyUnreadRow = FormFields.SwitchRow(T("Nur ungelesene Mails", "Unread mails only"), null, _onlyUnread);
         _fileFilter = Panel(
-            Field("filesystem.pattern", "Dateien", _pattern, _selection, "Ein Muster wie *.pdf; * nimmt alles.", "smb.pattern"),
-            Switches(FormFields.SwitchRow("Unterordner einbeziehen", null, _recursive)));
+            Field("filesystem.pattern", T("Dateien", "Files"), _pattern, _selection, T("Ein Muster wie *.pdf; * nimmt alles.", "A pattern like *.pdf; * takes everything."), "smb.pattern"),
+            Switches(FormFields.SwitchRow(T("Unterordner einbeziehen", "Include subfolders"), null, _recursive)));
         _mailFilter = Panel(
-            FormFields.Pair(Field("mail.fromFilter", "Absender enthält", _fromFilter, _selection, "Mehrere mit Komma; eins genügt."), Field("mail.toFilter", "Empfänger enthält", _toFilter, _selection)),
-            FormFields.Pair(Field("mail.subjectFilter", "Betreff enthält", _subjectFilter, _selection), Field("mail.filterWhere", "Filtern", _filterWhere, _selection)),
-            FormFields.Pair(Field("mail.senderRegex", "Absender (regulärer Ausdruck)", _senderRegex, _selection), Field("mail.subjectRegex", "Betreff (regulärer Ausdruck)", _subjectRegex, _selection)),
-            Field("mail.attachmentExtensions", "Anhänge", _extensions, _selection, "Welche Anhänge der MatPaper-Server nimmt (Endungen mit Komma)."),
-            Switches(_onlyUnreadRow, FormFields.SwitchRow("Mailtext als PDF", "Auch der Text der Mail kommt als Dokument.", _bodyAsPdf)));
-        _lookbackDaysField = Field("lookbackDays", "Tage", _lookbackDays, _selection);
-        _lookbackDateField = Field("lookbackDate", "Ab dem Datum", _lookbackDate, _selection);
+            FormFields.Pair(Field("mail.fromFilter", T("Absender enthält", "Sender contains"), _fromFilter, _selection, T("Mehrere mit Komma; eins genügt.", "Several separated by commas; one is enough.")), Field("mail.toFilter", T("Empfänger enthält", "Recipient contains"), _toFilter, _selection)),
+            FormFields.Pair(Field("mail.subjectFilter", T("Betreff enthält", "Subject contains"), _subjectFilter, _selection), Field("mail.filterWhere", T("Filtern", "Filter"), _filterWhere, _selection)),
+            FormFields.Pair(Field("mail.senderRegex", T("Absender (regulärer Ausdruck)", "Sender (regular expression)"), _senderRegex, _selection), Field("mail.subjectRegex", T("Betreff (regulärer Ausdruck)", "Subject (regular expression)"), _subjectRegex, _selection)),
+            Field("mail.attachmentExtensions", T("Anhänge", "Attachments"), _extensions, _selection, T("Welche Anhänge der MatPaper-Server nimmt (Endungen mit Komma).", "Which attachments the MatPaper server takes (extensions separated by commas).")),
+            Switches(_onlyUnreadRow, FormFields.SwitchRow(T("Mailtext als PDF", "Mail text as PDF"), T("Auch der Text der Mail kommt als Dokument.", "The text of the mail becomes a document too."), _bodyAsPdf)));
+        _lookbackDaysField = Field("lookbackDays", T("Tage", "Days"), _lookbackDays, _selection);
+        _lookbackDateField = Field("lookbackDate", T("Ab dem Datum", "From the date"), _lookbackDate, _selection);
         _preview.Click += async (_, _) => await PreviewAsync();
         _previewResult.Themed("MatText.Muted");
         _previewTable
-            .AddColumn("Was", "3*", item => DataTable<MatPaperPreviewItem>.TextCell(item.Title, isStrong: true))
-            .AddColumn("Von", "2*", item => DataTable<MatPaperPreviewItem>.TextCell(item.Detail ?? "", "Mat.TextMuted"))
-            .AddColumn("Datum", "140", item => DataTable<MatPaperPreviewItem>.TextCell(item.Date is { } date ? Formats.When(date) : "–", "Mat.TextMuted"))
-            .AddColumn("Datei", "2*", item => DataTable<MatPaperPreviewItem>.TextCell(item.Extra ?? "", "Mat.TextMuted"));
-        _previewTable.EmptyText = "Nichts, was die Regel jetzt holen würde.";
+            .AddColumn(T("Was", "What"), "3*", item => DataTable<MatPaperPreviewItem>.TextCell(item.Title, isStrong: true))
+            .AddColumn(T("Von", "From"), "2*", item => DataTable<MatPaperPreviewItem>.TextCell(item.Detail ?? "", "Mat.TextMuted"))
+            .AddColumn(T("Datum", "Date"), "140", item => DataTable<MatPaperPreviewItem>.TextCell(item.Date is { } date ? Formats.When(date) : "–", "Mat.TextMuted"))
+            .AddColumn(T("Datei", "File"), "2*", item => DataTable<MatPaperPreviewItem>.TextCell(item.Extra ?? "", "Mat.TextMuted"));
+        _previewTable.EmptyText = T("Nichts, was die Regel jetzt holen würde.", "Nothing the rule would fetch now.");
         _selection.Content = Panel(_fileFilter, _mailFilter,
-            FormFields.Section("Zeitraum"),
-            FormFields.Pair(Field("lookbackMode", "Was die Regel holt", _lookback, _selection), new WrapPanel { Children = { _lookbackDaysField, _lookbackDateField } }),
-            Field("maxPerRun", "Höchstens pro Lauf", _maxPerRun, _selection, "0: ohne Grenze. Der nächste Lauf macht weiter."),
-            FormFields.Section("Vorschau"),
-            Note("Was die Regel mit diesen Angaben jetzt holen würde – es ändert nichts."),
-            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Field("window", "Durchsuchen", _window, _selection), _preview } },
+            FormFields.Section(T("Zeitraum", "Period")),
+            FormFields.Pair(Field("lookbackMode", T("Was die Regel holt", "What the rule fetches"), _lookback, _selection), new WrapPanel { Children = { _lookbackDaysField, _lookbackDateField } }),
+            Field("maxPerRun", T("Höchstens pro Lauf", "At most per run"), _maxPerRun, _selection, T("0: ohne Grenze. Der nächste Lauf macht weiter.", "0: no limit. The next run carries on.")),
+            FormFields.Section(T("Vorschau", "Preview")),
+            Note(T("Was die Regel mit diesen Angaben jetzt holen würde – es ändert nichts.", "What the rule would fetch now with these settings – it changes nothing.")),
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Field("window", T("Durchsuchen", "Scan"), _window, _selection), _preview } },
             _previewResult, _previewTable);
 
         // Danach
-        _flagRow = FormFields.SwitchRow("Mit Stern markieren", null, _flag);
-        _moveToPathField = Field("filesystem.moveToPath", "Verschieben nach", _moveToPath, _after, "Ein Ordner auf dem Server bzw. in der Freigabe.", "smb.moveToPath");
-        _fileAfter = Panel(Field("filesystem.postAction", "Mit der Datei", _fileAction, _after, null, "smb.postAction"), _moveToPathField);
-        _moveToFolderField = Field("mail.moveToFolder", "In den Ordner", WithButton(_moveToFolder, BrowseButton(() => BrowseAsync("mail-folders", _moveToFolder, "Ordner des Postfachs wählen"))), _after);
-        _mailAfter = Panel(Field("mail.postAction", "Mit der Mail", _mailAction, _after), _moveToFolderField,
-            Switches(FormFields.SwitchRow("Als gelesen markieren", null, _markSeen), _flagRow));
-        _after.Content = Panel(Note("Was nach dem Import mit der Datei oder Mail geschieht."), _fileAfter, _mailAfter);
+        _flagRow = FormFields.SwitchRow(T("Mit Stern markieren", "Mark with a star"), null, _flag);
+        _moveToPathField = Field("filesystem.moveToPath", T("Verschieben nach", "Move to"), _moveToPath, _after, T("Ein Ordner auf dem Server bzw. in der Freigabe.", "A folder on the server or in the share."), "smb.moveToPath");
+        _fileAfter = Panel(Field("filesystem.postAction", T("Mit der Datei", "With the file"), _fileAction, _after, null, "smb.postAction"), _moveToPathField);
+        _moveToFolderField = Field("mail.moveToFolder", T("In den Ordner", "Into the folder"), WithButton(_moveToFolder, BrowseButton(() => BrowseAsync("mail-folders", _moveToFolder, T("Ordner des Postfachs wählen", "Choose a mailbox folder")))), _after);
+        _mailAfter = Panel(Field("mail.postAction", T("Mit der Mail", "With the mail"), _mailAction, _after), _moveToFolderField,
+            Switches(FormFields.SwitchRow(T("Als gelesen markieren", "Mark as read"), null, _markSeen), _flagRow));
+        _after.Content = Panel(Note(T("Was nach dem Import mit der Datei oder Mail geschieht.", "What happens to the file or mail after the import.")), _fileAfter, _mailAfter);
 
         // Ablage
         _filingSwitches = Switches(
-            FormFields.SwitchRow("Gemeinsamer Bereich", "Die Dokumente gehören allen, nicht nur dem Besitzer.", _isCommon),
-            FormFields.SwitchRow("Am Eingang vorbei", "Gleich ins Archiv ablegen (braucht einen Speicherort).", _skipInbox));
+            FormFields.SwitchRow(T("Gemeinsamer Bereich", "Common area"), T("Die Dokumente gehören allen, nicht nur dem Besitzer.", "The documents belong to everyone, not only to the owner."), _isCommon),
+            FormFields.SwitchRow(T("Am Eingang vorbei", "Skip the inbox"), T("Gleich ins Archiv ablegen (braucht einen Speicherort).", "File straight into the archive (needs a storage location)."), _skipInbox));
         _filing.Content = Panel(
             _groupFilingNote,
-            FormFields.Pair(Field("storageLocationId", "Speicherort", _location, _filing), Field("ownerUserId", "Besitzer", _owner, _filing, "In wessen Eingang die Dokumente kommen.")),
-            FormFields.Pair(Field("correspondentId", "Korrespondent", _correspondent, _filing), Field("documentTypeId", "Dokumenttyp", _documentType, _filing)),
-            FormFields.Pair(Field("projectId", "Projekt", _project, _filing), new Panel()),
+            FormFields.Pair(Field("storageLocationId", T("Speicherort", "Storage location"), _location, _filing), Field("ownerUserId", T("Besitzer", "Owner"), _owner, _filing, T("In wessen Eingang die Dokumente kommen.", "Whose inbox the documents go to."))),
+            FormFields.Pair(Field("correspondentId", T("Korrespondent", "Correspondent"), _correspondent, _filing), Field("documentTypeId", T("Dokumenttyp", "Document type"), _documentType, _filing)),
+            FormFields.Pair(Field("projectId", T("Projekt", "Project"), _project, _filing), new Panel()),
             Field("tags", "Tags", _tags, _filing),
             _filingSwitches);
 
@@ -505,32 +505,32 @@ public sealed class MatPaperRuleForm : MatPaperForm
         _rule = id is { } known ? await MatPaperTaskService.GetImportAsync(known) : new MatPaperImportRule { Group = groupId is { } inGroup ? new MatPaperRef(inGroup) : null };
         var rule = _rule;
         var isNew = rule.Id == 0;
-        Frame.TitleText.Text = isNew ? "Neue Import-Regel" : $"Import-Regel „{rule.Name}“";
-        Frame.Subtitle = isNew ? "Eine Regel holt Dokumente aus einem Ordner des Servers, einem Postfach oder einer Netzwerkfreigabe auf dem MatPaper-Server." : $"{MatPaperTexts.RuleType(rule.Type)} · {rule.DocumentCount} Dokumente geholt";
+        Frame.TitleText.Text = isNew ? T("Neue Import-Regel", "New import rule") : F("Import-Regel „{0}“", "Import rule “{0}”", rule.Name);
+        Frame.Subtitle = isNew ? T("Eine Regel holt Dokumente aus einem Ordner des Servers, einem Postfach oder einer Netzwerkfreigabe auf dem MatPaper-Server.", "A rule fetches documents from a server folder, a mailbox or a network share onto the MatPaper server.") : F("{0} · {1} Dokumente geholt", "{0} · {1} documents fetched", MatPaperTexts.RuleType(rule.Type), rule.DocumentCount);
         _name.Text = rule.Name;
         _type.SelectedIndex = Math.Max(0, Array.IndexOf(TypeKeys, rule.Type));
         _enabled.IsChecked = rule.Enabled;
-        _group.Fill(Choices.Groups.Select(group => new MatPaperRef(group.Id, group.Name)), rule.Group, "Keine Gruppe");
+        _group.Fill(Choices.Groups.Select(group => new MatPaperRef(group.Id, group.Name)), rule.Group, T("Keine Gruppe", "No group"));
         _cron.Show(rule.Cron, rule.Group is null ? rule.NextRun : null);
 
         var folder = rule.Filesystem ?? new MatPaperFilesystemSource();
         var mail = rule.Mail ?? new MatPaperMailSource();
         var smb = rule.Smb ?? new MatPaperSmbSource();
         _sourcePath.Text = folder.SourcePath;
-        _mailConnection.Fill(Choices.Connections.Where(connection => connection.Kind is "imap" or "pop3").Select(connection => new MatPaperRef(connection.Id, connection.Name)), mail.Connection, "Eigene Angaben");
+        _mailConnection.Fill(Choices.Connections.Where(connection => connection.Kind is "imap" or "pop3").Select(connection => new MatPaperRef(connection.Id, connection.Name)), mail.Connection, T("Eigene Angaben", "Your own details"));
         _mailHost.Text = mail.Host;
         _mailPort.Value = mail.Port;
         _mailSsl.IsChecked = mail.UseSsl;
         _mailUser.Text = mail.Username;
         _mailPassword.Text = "";
-        _mailPassword.Watermark = mail.HasPassword ? "gespeichert – leer lassen, um es zu behalten" : "";
+        _mailPassword.Watermark = mail.HasPassword ? T("gespeichert – leer lassen, um es zu behalten", "saved – leave empty to keep it") : "";
         _mailFolder.Text = mail.Folder;
-        _smbConnection.Fill(Choices.Connections.Where(connection => connection.Kind == "smb").Select(connection => new MatPaperRef(connection.Id, connection.Name)), smb.Connection, "Eigene Angaben");
+        _smbConnection.Fill(Choices.Connections.Where(connection => connection.Kind == "smb").Select(connection => new MatPaperRef(connection.Id, connection.Name)), smb.Connection, T("Eigene Angaben", "Your own details"));
         _smbHost.Text = smb.Host;
         _smbDomain.Text = smb.Domain;
         _smbUser.Text = smb.Username;
         _smbPassword.Text = "";
-        _smbPassword.Watermark = smb.HasPassword ? "gespeichert – leer lassen, um es zu behalten" : "";
+        _smbPassword.Watermark = smb.HasPassword ? T("gespeichert – leer lassen, um es zu behalten", "saved – leave empty to keep it") : "";
         _smbShare.Text = smb.Share;
         _smbPath.Text = smb.Path;
         _testResult.Text = "";
@@ -561,12 +561,12 @@ public sealed class MatPaperRuleForm : MatPaperForm
         _mailAction.SelectedIndex = Math.Max(0, Array.IndexOf(MailActionKeys, mail.PostAction));
         _moveToFolder.Text = mail.MoveToFolder;
 
-        _location.Fill(Choices.StorageLocations.Select(location => new MatPaperRef(location.Id, location.Name)), rule.StorageLocation, "Standard-Speicherort");
+        _location.Fill(Choices.StorageLocations.Select(location => new MatPaperRef(location.Id, location.Name)), rule.StorageLocation, T("Standard-Speicherort", "Default storage location"));
         _correspondent.Fill(Choices.Correspondents, rule.Correspondent);
         _documentType.Fill(Choices.DocumentTypes, rule.DocumentType);
         _project.Fill(Choices.Projects, rule.Project);
         _tags.Fill(Choices.Tags, rule.Tags);
-        _owner.Fill(Choices.Users, rule.Owner, "Wer die Regel angelegt hat");
+        _owner.Fill(Choices.Users, rule.Owner, T("Wer die Regel angelegt hat", "Whoever created the rule"));
         _isCommon.IsChecked = rule.IsCommon;
         _skipInbox.IsChecked = rule.SkipInbox;
 
@@ -591,16 +591,16 @@ public sealed class MatPaperRuleForm : MatPaperForm
         MatPaperImportRule? saved = null;
         if (await TryAsync(async () => saved = await MatPaperTaskService.SaveImportAsync(rule)))
         {
-            Done?.Invoke($"„{saved!.Name}“ ist auf dem MatPaper-Server gespeichert.");
+            Done?.Invoke(F("„{0}“ ist auf dem MatPaper-Server gespeichert.", "“{0}” is saved on the MatPaper server.", saved!.Name));
         }
     }
 
     protected override async Task DeleteAsync()
     {
-        if (_rule.Id > 0 && await ConfirmAsync($"„{_rule.Name}“ löschen?", "Die Regel geht auf dem MatPaper-Server; die Dokumente, die sie geholt hat, bleiben.") &&
+        if (_rule.Id > 0 && await ConfirmAsync(F("„{0}“ löschen?", "Delete “{0}”?", _rule.Name), T("Die Regel geht auf dem MatPaper-Server; die Dokumente, die sie geholt hat, bleiben.", "The rule is removed from the MatPaper server; the documents it fetched stay.")) &&
             await TryAsync(() => MatPaperTaskService.DeleteImportAsync(_rule.Id)))
         {
-            Done?.Invoke($"„{_rule.Name}“ ist gelöscht.");
+            Done?.Invoke(F("„{0}“ ist gelöscht.", "“{0}” is deleted.", _rule.Name));
         }
     }
 
@@ -615,9 +615,9 @@ public sealed class MatPaperRuleForm : MatPaperForm
         var groupSource = group?.Source is not null;
         _cronField.IsVisible = group is null;
         _groupScheduleNote.IsVisible = group is not null;
-        _groupScheduleNote.Text = group is null ? "" : $"Die Regel läuft mit der Gruppe „{group.Name}“ ({MatPaperTaskService.DescribeCron(group.Cron)}).";
+        _groupScheduleNote.Text = group is null ? "" : F("Die Regel läuft mit der Gruppe „{0}“ ({1}).", "The rule runs with the group “{0}” ({1}).", group.Name, MatPaperTaskService.DescribeCron(group.Cron));
         _groupSourceNote.IsVisible = groupSource;
-        _groupSourceNote.Text = groupSource ? $"Die Gruppe „{group!.Name}“ gibt die Quelle vor ({MatPaperTexts.RuleType(group.Source!.Type)}{(group.Source.Connection is { } connection ? ", " + connection.Name : "")})." : "";
+        _groupSourceNote.Text = groupSource ? F("Die Gruppe „{0}“ gibt die Quelle vor ({1}{2}).", "The group “{0}” sets the source ({1}{2}).", group!.Name, MatPaperTexts.RuleType(group.Source!.Type), group.Source.Connection is { } connection ? ", " + connection.Name : "") : "";
         _fileSource.IsVisible = !groupSource && type == "filesystem";
         _mailSource.IsVisible = !groupSource && type is "imap" or "pop3";
         _smbSource.IsVisible = !groupSource && type == "smb";
@@ -635,7 +635,7 @@ public sealed class MatPaperRuleForm : MatPaperForm
         _moveToPathField.IsVisible = _fileAction.SelectedIndex == 2;
         _moveToFolderField.IsVisible = _mailAction.SelectedIndex == 1;
         _groupFilingNote.IsVisible = group is not null;
-        _groupFilingNote.Text = group is null ? "" : $"Was hier leer bleibt (Speicherort, Besitzer, Projekt), gibt die Gruppe „{group.Name}“ vor; ihre Tags kommen dazu.";
+        _groupFilingNote.Text = group is null ? "" : F("Was hier leer bleibt (Speicherort, Besitzer, Projekt), gibt die Gruppe „{0}“ vor; ihre Tags kommen dazu.", "What stays empty here (storage location, owner, project) comes from the group “{0}”; its tags are added.", group.Name);
         _filingSwitches.IsVisible = group is null;
     }
 
@@ -644,7 +644,7 @@ public sealed class MatPaperRuleForm : MatPaperForm
     {
         if (!_lookbackDate.TryValue(out var lookbackDate))
         {
-            Fields.ShowError("lookbackDate", "Gib das Datum als TT.MM.JJJJ an.");
+            Fields.ShowError("lookbackDate", T("Gib das Datum als TT.MM.JJJJ an.", "Enter the date as DD.MM.YYYY."));
             return null;
         }
 
@@ -701,12 +701,12 @@ public sealed class MatPaperRuleForm : MatPaperForm
             return;
         }
 
-        _testResult.Text = "Teste …";
+        _testResult.Text = T("Teste …", "Testing …");
         await TryAsync(async () =>
         {
             var result = await MatPaperTaskService.TestImportAsync(rule);
             _testResult.Text = result.Message;
-            Frame.Message.Show(result.Ok ? $"Verbindung in Ordnung: {result.Message}" : $"Die Verbindung klappt nicht: {result.Message}", result.Ok ? InfoSeverity.Success : InfoSeverity.Warning);
+            Frame.Message.Show(result.Ok ? F("Verbindung in Ordnung: {0}", "Connection OK: {0}", result.Message) : F("Die Verbindung klappt nicht: {0}", "The connection does not work: {0}", result.Message), result.Ok ? InfoSeverity.Success : InfoSeverity.Warning);
         });
     }
 
@@ -718,13 +718,13 @@ public sealed class MatPaperRuleForm : MatPaperForm
             return;
         }
 
-        _previewResult.Text = "Der MatPaper-Server sieht nach …";
+        _previewResult.Text = T("Der MatPaper-Server sieht nach …", "The MatPaper server is looking …");
         await TryAsync(async () =>
         {
             var preview = await MatPaperTaskService.PreviewImportAsync(rule, Windows[Math.Max(0, _window.SelectedIndex)]);
             _previewResult.Text = !preview.Ok
-                ? preview.Error ?? "Der MatPaper-Server erreicht die Quelle nicht."
-                : $"{(preview.Total == 1 ? "1 Treffer" : $"{Formats.Count(preview.Total)} Treffer")} unter den neuesten {Formats.Count(preview.Scanned)}{(preview.Truncated ? " (nicht alle gezeigt)" : "")}.";
+                ? preview.Error ?? T("Der MatPaper-Server erreicht die Quelle nicht.", "The MatPaper server can’t reach the source.")
+                : F("{0} unter den neuesten {1}{2}.", "{0} among the newest {1}{2}.", preview.Total == 1 ? T("1 Treffer", "1 match") : F("{0} Treffer", "{0} matches", Formats.Count(preview.Total)), Formats.Count(preview.Scanned), preview.Truncated ? T(" (nicht alle gezeigt)", " (not all shown)") : "");
             _previewTable.SetItems(preview.Items, selectFirst: false);
             _previewTable.IsVisible = preview.Ok;
         });
@@ -752,80 +752,80 @@ public sealed class MatPaperRuleForm : MatPaperForm
 public sealed class MatPaperGroupForm : MatPaperForm
 {
     private static readonly string[] SourceTypes = ["imap", "pop3", "smb", "filesystem"];
-    private readonly TabItem _general = new() { Header = "Allgemein" };
-    private readonly TabItem _source = new() { Header = "Quelle" };
-    private readonly TabItem _filing = new() { Header = "Ablage" };
-    private readonly TabItem _rulesTab = new() { Header = "Regeln" };
-    private readonly TabItem _history = new() { Header = "Verlauf" };
+    private readonly TabItem _general = new() { Header = T("Allgemein", "General") };
+    private readonly TabItem _source = new() { Header = T("Quelle", "Source") };
+    private readonly TabItem _filing = new() { Header = T("Ablage", "Filing") };
+    private readonly TabItem _rulesTab = new() { Header = T("Regeln", "Rules") };
+    private readonly TabItem _history = new() { Header = T("Verlauf", "History") };
     private readonly TextBox _name = new();
     private readonly ToggleSwitch _enabled = new();
     private readonly CronBox _cron = new();
-    private readonly ComboBox _sourceKind = new() { MinWidth = 300, ItemsSource = new[] { "Jede Regel hat ihre eigene Quelle", "Eine gemeinsame Quelle für alle Regeln" } };
+    private readonly ComboBox _sourceKind = new() { MinWidth = 300, ItemsSource = new[] { T("Jede Regel hat ihre eigene Quelle", "Each rule has its own source"), T("Eine gemeinsame Quelle für alle Regeln", "One shared source for all rules") } };
     private readonly StackPanel _sourceParts;
-    private readonly ComboBox _sourceType = new() { MinWidth = 240, ItemsSource = new[] { "IMAP-Postfach", "POP3-Postfach", "Netzwerkfreigabe (SMB)", "Ordner des Servers" } };
-    private readonly RefBox _connection = new("Verbindung", 280);
+    private readonly ComboBox _sourceType = new() { MinWidth = 240, ItemsSource = new[] { T("IMAP-Postfach", "IMAP mailbox"), T("POP3-Postfach", "POP3 mailbox"), T("Netzwerkfreigabe (SMB)", "Network share (SMB)"), T("Ordner des Servers", "Server folder") } };
+    private readonly RefBox _connection = new(T("Verbindung", "Connection"), 280);
     private readonly MatFormField _connectionField;
     private readonly TextBox _share = new();
     private readonly MatFormField _shareField;
     private readonly TextBox _path = new();
-    private readonly Button _test = Ui.Button("plug", "Verbindung testen");
+    private readonly Button _test = Ui.Button("plug", T("Verbindung testen", "Test connection"));
     private readonly TextBlock _testResult = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-    private readonly RefBox _location = new("Speicherort");
-    private readonly RefBox _owner = new("Besitzer");
-    private readonly RefBox _project = new("Projekt");
+    private readonly RefBox _location = new(T("Speicherort", "Storage location"));
+    private readonly RefBox _owner = new(T("Besitzer", "Owner"));
+    private readonly RefBox _project = new(T("Projekt", "Project"));
     private readonly TagChecks _tags = new("Tags");
     private readonly ToggleSwitch _isCommon = new();
     private readonly ToggleSwitch _skipInbox = new();
-    private readonly DataTable<MatPaperGroupRule> _rules = new("Regeln der Gruppe") { Height = 260 };
-    private readonly Button _up = Ui.Button("arrow-up", "Nach oben");
-    private readonly Button _down = Ui.Button("arrow-down", "Nach unten");
-    private readonly Button _take = Ui.Button("plus", "Regel aufnehmen …");
-    private readonly Button _editRule = Ui.Button("edit", "Regel bearbeiten");
-    private readonly Button _release = Ui.Button("x", "Aus der Gruppe nehmen", "MatButton.Danger");
+    private readonly DataTable<MatPaperGroupRule> _rules = new(T("Regeln der Gruppe", "Rules of the group")) { Height = 260 };
+    private readonly Button _up = Ui.Button("arrow-up", T("Nach oben", "Move up"));
+    private readonly Button _down = Ui.Button("arrow-down", T("Nach unten", "Move down"));
+    private readonly Button _take = Ui.Button("plus", T("Regel aufnehmen …", "Add rule …"));
+    private readonly Button _editRule = Ui.Button("edit", T("Regel bearbeiten", "Edit rule"));
+    private readonly Button _release = Ui.Button("x", T("Aus der Gruppe nehmen", "Remove from group"), "MatButton.Danger");
     private readonly MatPaperHistoryView _runs = new();
     private MatPaperImportGroup _group = new();
 
     public MatPaperGroupForm()
-        : base("Neue Import-Gruppe")
+        : base(T("Neue Import-Gruppe", "New import group"))
     {
         AutomationProperties.SetName(_name, "Name");
-        AutomationProperties.SetName(_sourceKind, "Quelle");
-        AutomationProperties.SetName(_sourceType, "Art der Quelle");
-        AutomationProperties.SetName(_share, "Freigabe");
-        AutomationProperties.SetName(_path, "Pfad");
+        AutomationProperties.SetName(_sourceKind, T("Quelle", "Source"));
+        AutomationProperties.SetName(_sourceType, T("Art der Quelle", "Source type"));
+        AutomationProperties.SetName(_share, T("Freigabe", "Share"));
+        AutomationProperties.SetName(_path, T("Pfad", "Path"));
         _sourceKind.SelectionChanged += (_, _) => ShowSource();
         _sourceType.SelectionChanged += (_, _) => ShowSource();
 
         _general.Content = Panel(
-            Field("name", "Name", _name, _general, "So heißt die Gruppe, z. B. das Postfach, das ihre Regeln teilen."),
-            Field("cron", "Zeitplan", _cron, _general, "Die Regeln der Gruppe laufen zusammen nach diesem Zeitplan, von oben nach unten."),
-            Switches(FormFields.SwitchRow("Eingeschaltet", "Aus: Die Gruppe läuft nur, wenn du „Jetzt ausführen“ wählst.", _enabled)));
+            Field("name", "Name", _name, _general, T("So heißt die Gruppe, z. B. das Postfach, das ihre Regeln teilen.", "The group’s name, e.g. the mailbox its rules share.")),
+            Field("cron", T("Zeitplan", "Schedule"), _cron, _general, T("Die Regeln der Gruppe laufen zusammen nach diesem Zeitplan, von oben nach unten.", "The group’s rules run together on this schedule, from top to bottom.")),
+            Switches(FormFields.SwitchRow(T("Eingeschaltet", "Enabled"), T("Aus: Die Gruppe läuft nur, wenn du „Jetzt ausführen“ wählst.", "Off: the group runs only when you choose “Run now”."), _enabled)));
 
-        _connectionField = Field("source.connectionId", "Verbindung", _connection, _source);
-        _shareField = Field("source.share", "Freigabe", WithButton(_share, BrowseButton(() => BrowseAsync("smb-shares", _share, "Freigabe wählen"))), _source);
+        _connectionField = Field("source.connectionId", T("Verbindung", "Connection"), _connection, _source);
+        _shareField = Field("source.share", T("Freigabe", "Share"), WithButton(_share, BrowseButton(() => BrowseAsync("smb-shares", _share, T("Freigabe wählen", "Choose a share")))), _source);
         _test.Click += async (_, _) => await TestAsync();
         _testResult.Themed("MatText.Muted");
         _sourceParts = Panel(
-            Field("source.type", "Art", _sourceType, _source),
+            Field("source.type", T("Art", "Type"), _sourceType, _source),
             _connectionField,
             _shareField,
-            Field("source.path", "Ordner", WithButton(_path, BrowseButton(() => BrowseAsync(Scope(), _path, "Ordner wählen"))), _source, "Der Ordner des Servers, der Ordner in der Freigabe oder der Ordner im Postfach."),
+            Field("source.path", T("Ordner", "Folder"), WithButton(_path, BrowseButton(() => BrowseAsync(Scope(), _path, T("Ordner wählen", "Choose a folder")))), _source, T("Der Ordner des Servers, der Ordner in der Freigabe oder der Ordner im Postfach.", "The server folder, the folder in the share or the folder in the mailbox.")),
             new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { Ui.Docked(_test, Dock.Left), _testResult } });
-        _source.Content = Panel(Field("source", "Quelle", _sourceKind, _source, "Eine gemeinsame Quelle legt Art, Verbindung und Ordner für alle Regeln fest."), _sourceParts);
+        _source.Content = Panel(Field("source", T("Quelle", "Source"), _sourceKind, _source, T("Eine gemeinsame Quelle legt Art, Verbindung und Ordner für alle Regeln fest.", "A shared source sets type, connection and folder for all rules.")), _sourceParts);
 
         _filing.Content = Panel(
-            Note("Was eine Regel leer lässt (Speicherort, Besitzer, Projekt), kommt von hier; die Tags und die Schalter gelten für alle Regeln."),
-            FormFields.Pair(Field("storageLocationId", "Speicherort", _location, _filing), Field("ownerUserId", "Besitzer", _owner, _filing)),
-            FormFields.Pair(Field("projectId", "Projekt", _project, _filing), new Panel()),
+            Note(T("Was eine Regel leer lässt (Speicherort, Besitzer, Projekt), kommt von hier; die Tags und die Schalter gelten für alle Regeln.", "What a rule leaves empty (storage location, owner, project) comes from here; the tags and switches apply to all rules.")),
+            FormFields.Pair(Field("storageLocationId", T("Speicherort", "Storage location"), _location, _filing), Field("ownerUserId", T("Besitzer", "Owner"), _owner, _filing)),
+            FormFields.Pair(Field("projectId", T("Projekt", "Project"), _project, _filing), new Panel()),
             Field("tags", "Tags", _tags, _filing),
-            Switches(FormFields.SwitchRow("Gemeinsamer Bereich", null, _isCommon), FormFields.SwitchRow("Am Eingang vorbei", "Gleich ins Archiv ablegen.", _skipInbox)));
+            Switches(FormFields.SwitchRow(T("Gemeinsamer Bereich", "Common area"), null, _isCommon), FormFields.SwitchRow(T("Am Eingang vorbei", "Skip the inbox"), T("Gleich ins Archiv ablegen.", "File straight into the archive."), _skipInbox)));
 
         _rules
-            .AddColumn("Reihenfolge", "110", rule => DataTable<MatPaperGroupRule>.TextCell($"{rule.Priority + 1}."))
-            .AddColumn("Regel", "3*", rule => DataTable<MatPaperGroupRule>.TextCell(rule.Name + (rule.Enabled ? "" : " (aus)"), isStrong: true))
-            .AddColumn("Art", "2*", rule => DataTable<MatPaperGroupRule>.TextCell(MatPaperTexts.RuleType(rule.Type), "Mat.TextMuted"))
-            .AddColumn("Letzter Lauf", "190", rule => MatPaperTexts.LastRunCell(false, rule.LastRun));
-        _rules.EmptyText = "Noch keine Regel in der Gruppe. „Regel aufnehmen …“ holt eine einzelne Regel herein.";
+            .AddColumn(T("Reihenfolge", "Order"), "110", rule => DataTable<MatPaperGroupRule>.TextCell($"{rule.Priority + 1}."))
+            .AddColumn(T("Regel", "Rule"), "3*", rule => DataTable<MatPaperGroupRule>.TextCell(rule.Name + (rule.Enabled ? "" : T(" (aus)", " (off)")), isStrong: true))
+            .AddColumn(T("Art", "Type"), "2*", rule => DataTable<MatPaperGroupRule>.TextCell(MatPaperTexts.RuleType(rule.Type), "Mat.TextMuted"))
+            .AddColumn(T("Letzter Lauf", "Last run"), "190", rule => MatPaperTexts.LastRunCell(false, rule.LastRun));
+        _rules.EmptyText = T("Noch keine Regel in der Gruppe. „Regel aufnehmen …“ holt eine einzelne Regel herein.", "No rules in the group yet. “Add rule …” brings in a single rule.");
         _rules.SelectionChanged += (_, _) => UpdateRuleActions();
         _rules.ItemActivated += (_, rule) => Ui.MainOf(this)?.ShowMatPaperRuleForm(rule.Id, null);
         _up.Click += async (_, _) => await MoveAsync(up: true);
@@ -843,11 +843,11 @@ public sealed class MatPaperGroupForm : MatPaperForm
             if (_rules.SelectedItem is { } rule && await TryAsync(async () => _group = await MatPaperTaskService.RemoveRuleFromGroupAsync(_group.Id, rule.Id)))
             {
                 ShowRules();
-                Frame.Message.Show($"„{rule.Name}“ ist wieder eine einzelne Regel.", InfoSeverity.Success);
+                Frame.Message.Show(F("„{0}“ ist wieder eine einzelne Regel.", "“{0}” is a single rule again.", rule.Name), InfoSeverity.Success);
             }
         };
         ActionBar.SetSeparated(_release, true);
-        _rulesTab.Content = Panel(Note("Die Regeln laufen von oben nach unten: Die obere bekommt eine Mail zuerst, bevor eine Sammelregel sie sieht."), _rules,
+        _rulesTab.Content = Panel(Note(T("Die Regeln laufen von oben nach unten: Die obere bekommt eine Mail zuerst, bevor eine Sammelregel sie sieht.", "The rules run from top to bottom: the upper one gets a mail first, before a catch-all rule sees it.")), _rules,
             new ActionBar { Margin = new Thickness(0, 10, 0, 0), Children = { _up, _down, _take, _editRule, _release } });
         _history.Content = _runs;
         Tabs.Items.Add(_general);
@@ -871,8 +871,8 @@ public sealed class MatPaperGroupForm : MatPaperForm
         _group = id is { } known ? await MatPaperTaskService.GetGroupAsync(known) : new MatPaperImportGroup();
         var group = _group;
         var isNew = group.Id == 0;
-        Frame.TitleText.Text = isNew ? "Neue Import-Gruppe" : $"Import-Gruppe „{group.Name}“";
-        Frame.Subtitle = "Eine Gruppe teilt Ziel, Zeitplan und auf Wunsch die Quelle unter mehreren Regeln.";
+        Frame.TitleText.Text = isNew ? T("Neue Import-Gruppe", "New import group") : F("Import-Gruppe „{0}“", "Import group “{0}”", group.Name);
+        Frame.Subtitle = T("Eine Gruppe teilt Ziel, Zeitplan und auf Wunsch die Quelle unter mehreren Regeln.", "A group shares target, schedule and, if you like, the source among several rules.");
         _name.Text = group.Name;
         _enabled.IsChecked = group.Enabled;
         _cron.Show(group.Cron, group.NextRun);
@@ -881,8 +881,8 @@ public sealed class MatPaperGroupForm : MatPaperForm
         _share.Text = group.Source?.Share;
         _path.Text = group.Source?.Path;
         _testResult.Text = "";
-        _location.Fill(Choices.StorageLocations.Select(location => new MatPaperRef(location.Id, location.Name)), group.StorageLocation, "Standard-Speicherort");
-        _owner.Fill(Choices.Users, group.Owner, "Wer die Regel angelegt hat");
+        _location.Fill(Choices.StorageLocations.Select(location => new MatPaperRef(location.Id, location.Name)), group.StorageLocation, T("Standard-Speicherort", "Default storage location"));
+        _owner.Fill(Choices.Users, group.Owner, T("Wer die Regel angelegt hat", "Whoever created the rule"));
         _project.Fill(Choices.Projects, group.Project);
         _tags.Fill(Choices.Tags, group.Tags);
         _isCommon.IsChecked = group.IsCommon;
@@ -903,16 +903,16 @@ public sealed class MatPaperGroupForm : MatPaperForm
         MatPaperImportGroup? saved = null;
         if (await TryAsync(async () => saved = await MatPaperTaskService.SaveGroupAsync(Read())))
         {
-            Done?.Invoke($"„{saved!.Name}“ ist auf dem MatPaper-Server gespeichert.");
+            Done?.Invoke(F("„{0}“ ist auf dem MatPaper-Server gespeichert.", "“{0}” is saved on the MatPaper server.", saved!.Name));
         }
     }
 
     protected override async Task DeleteAsync()
     {
-        if (_group.Id > 0 && await ConfirmAsync($"„{_group.Name}“ löschen?", "Die Gruppe geht; ihre Regeln bleiben als einzelne Regeln.") &&
+        if (_group.Id > 0 && await ConfirmAsync(F("„{0}“ löschen?", "Delete “{0}”?", _group.Name), T("Die Gruppe geht; ihre Regeln bleiben als einzelne Regeln.", "The group is removed; its rules stay as single rules.")) &&
             await TryAsync(() => MatPaperTaskService.DeleteGroupAsync(_group.Id)))
         {
-            Done?.Invoke($"„{_group.Name}“ ist gelöscht.");
+            Done?.Invoke(F("„{0}“ ist gelöscht.", "“{0}” is deleted.", _group.Name));
         }
     }
 
@@ -928,7 +928,7 @@ public sealed class MatPaperGroupForm : MatPaperForm
         _shareField.IsVisible = type == "smb";
         _test.IsVisible = true;
         _connection.Fill(Choices.Connections.Where(connection => type == "smb" ? connection.Kind == "smb" : connection.Kind is "imap" or "pop3").Select(connection => new MatPaperRef(connection.Id, connection.Name)),
-            _group.Source?.Connection, "Wählen …");
+            _group.Source?.Connection, T("Wählen …", "Choose …"));
     }
 
     private MatPaperImportGroup Read() => _group with
@@ -981,12 +981,12 @@ public sealed class MatPaperGroupForm : MatPaperForm
 
         if (single.Count == 0)
         {
-            Frame.Message.Show("Es gibt keine einzelne Regel, die die Gruppe aufnehmen könnte.", InfoSeverity.Info);
+            Frame.Message.Show(T("Es gibt keine einzelne Regel, die die Gruppe aufnehmen könnte.", "There is no single rule the group could take in."), InfoSeverity.Info);
             return;
         }
 
         var entries = single.Select(rule => new ChoiceEntry(rule.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), MatPaperTexts.RuleIcon(rule.Type), rule.Name, MatPaperTexts.RuleType(rule.Type))).ToList();
-        if (await ChooseDialog.ShowAsync(Ui.WindowOf(this), "Regel aufnehmen", "Aufnehmen", entries) is { } key &&
+        if (await ChooseDialog.ShowAsync(Ui.WindowOf(this), T("Regel aufnehmen", "Add rule"), T("Aufnehmen", "Add"), entries) is { } key &&
             await TryAsync(async () => _group = await MatPaperTaskService.AddRuleToGroupAsync(_group.Id, long.Parse(key, System.Globalization.CultureInfo.InvariantCulture))))
         {
             ShowRules();
@@ -995,12 +995,12 @@ public sealed class MatPaperGroupForm : MatPaperForm
 
     private async Task TestAsync()
     {
-        _testResult.Text = "Teste …";
+        _testResult.Text = T("Teste …", "Testing …");
         await TryAsync(async () =>
         {
             var result = await MatPaperTaskService.TestGroupAsync(Read());
             _testResult.Text = result.Message;
-            Frame.Message.Show(result.Ok ? $"Verbindung in Ordnung: {result.Message}" : $"Die Verbindung klappt nicht: {result.Message}", result.Ok ? InfoSeverity.Success : InfoSeverity.Warning);
+            Frame.Message.Show(result.Ok ? F("Verbindung in Ordnung: {0}", "Connection OK: {0}", result.Message) : F("Die Verbindung klappt nicht: {0}", "The connection does not work: {0}", result.Message), result.Ok ? InfoSeverity.Success : InfoSeverity.Warning);
         });
     }
 
@@ -1017,11 +1017,11 @@ public sealed class MatPaperGroupForm : MatPaperForm
 /// <summary>An export task of MatPaper: a backup (into a folder of the server, how many are kept) or an export (which documents, into which storage location, by which template).</summary>
 public sealed class MatPaperExportForm : MatPaperForm
 {
-    private readonly TabItem _general = new() { Header = "Allgemein" };
-    private readonly TabItem _backupTab = new() { Header = "Sicherung" };
-    private readonly TabItem _selectionTab = new() { Header = "Auswahl" };
-    private readonly TabItem _targetTab = new() { Header = "Ziel" };
-    private readonly TabItem _history = new() { Header = "Verlauf" };
+    private readonly TabItem _general = new() { Header = T("Allgemein", "General") };
+    private readonly TabItem _backupTab = new() { Header = T("Sicherung", "Backup") };
+    private readonly TabItem _selectionTab = new() { Header = T("Auswahl", "Selection") };
+    private readonly TabItem _targetTab = new() { Header = T("Ziel", "Target") };
+    private readonly TabItem _history = new() { Header = T("Verlauf", "History") };
     private readonly TextBox _name = new();
     private readonly ToggleSwitch _enabled = new();
     private readonly CronBox _cron = new();
@@ -1030,41 +1030,41 @@ public sealed class MatPaperExportForm : MatPaperForm
     private readonly ToggleSwitch _includeDocuments = new();
     private readonly NumericUpDown _retention = new() { Minimum = 0, Maximum = 1000, FormatString = "0", Width = 140 };
     private readonly TagChecks _tags = new("Tags");
-    private readonly RefBox _correspondent = new("Korrespondent");
-    private readonly RefBox _documentType = new("Dokumenttyp");
-    private readonly RefBox _project = new("Projekt");
-    private readonly RefBox _owner = new("Besitzer");
-    private readonly RefBox _sourceLocation = new("Aus dem Speicherort");
+    private readonly RefBox _correspondent = new(T("Korrespondent", "Correspondent"));
+    private readonly RefBox _documentType = new(T("Dokumenttyp", "Document type"));
+    private readonly RefBox _project = new(T("Projekt", "Project"));
+    private readonly RefBox _owner = new(T("Besitzer", "Owner"));
+    private readonly RefBox _sourceLocation = new(T("Aus dem Speicherort", "From the storage location"));
     private readonly TextBox _sourceFolder = new();
-    private readonly RefBox _targetLocation = new("Zielspeicherort");
+    private readonly RefBox _targetLocation = new(T("Zielspeicherort", "Target storage location"));
     private readonly TextBox _pathTemplate = new() { Watermark = "{Year}/{Title}{Ext}" };
     private readonly MatPaperHistoryView _runs = new();
     private MatPaperExportTask _task = new();
 
     public MatPaperExportForm()
-        : base("Neue Export-Aufgabe")
+        : base(T("Neue Export-Aufgabe", "New export task"))
     {
         AutomationProperties.SetName(_name, "Name");
-        AutomationProperties.SetName(_targetPath, "Zielordner");
-        AutomationProperties.SetName(_pathTemplate, "Ablagevorlage");
+        AutomationProperties.SetName(_targetPath, T("Zielordner", "Target folder"));
+        AutomationProperties.SetName(_pathTemplate, T("Ablagevorlage", "Filing template"));
         _general.Content = Panel(
             Field("name", "Name", _name, _general),
-            Field("cron", "Zeitplan", _cron, _general),
-            Switches(FormFields.SwitchRow("Eingeschaltet", "Aus: Die Aufgabe läuft nur, wenn du „Jetzt ausführen“ wählst.", _enabled)));
+            Field("cron", T("Zeitplan", "Schedule"), _cron, _general),
+            Switches(FormFields.SwitchRow(T("Eingeschaltet", "Enabled"), T("Aus: Die Aufgabe läuft nur, wenn du „Jetzt ausführen“ wählst.", "Off: the task runs only when you choose “Run now”."), _enabled)));
         _backupTab.Content = Panel(
-            Field("backup.targetPath", "Zielordner", WithButton(_targetPath, BrowseButton(BrowseTargetAsync)), _backupTab, "Ein Ordner auf dem MatPaper-Server."),
-            Field("backup.retention", "Aufbewahren", _retention, _backupTab, "So viele Sicherungen bleiben, ältere gehen."),
-            Switches(FormFields.SwitchRow("Einstellungen sichern", "Konfiguration, Benutzer, Regeln und Namen.", _includeConfig),
-                FormFields.SwitchRow("Dokumente sichern", "Auch alle Dateien – das kann groß werden.", _includeDocuments)));
+            Field("backup.targetPath", T("Zielordner", "Target folder"), WithButton(_targetPath, BrowseButton(BrowseTargetAsync)), _backupTab, T("Ein Ordner auf dem MatPaper-Server.", "A folder on the MatPaper server.")),
+            Field("backup.retention", T("Aufbewahren", "Keep"), _retention, _backupTab, T("So viele Sicherungen bleiben, ältere gehen.", "This many backups are kept; older ones go.")),
+            Switches(FormFields.SwitchRow(T("Einstellungen sichern", "Back up settings"), T("Konfiguration, Benutzer, Regeln und Namen.", "Configuration, users, rules and names."), _includeConfig),
+                FormFields.SwitchRow(T("Dokumente sichern", "Back up documents"), T("Auch alle Dateien – das kann groß werden.", "All files too – this can get large."), _includeDocuments)));
         _selectionTab.Content = Panel(
-            Note("Die Filter gelten zusammen; leer: alle Dokumente."),
-            FormFields.Pair(Field("export.correspondentId", "Korrespondent", _correspondent, _selectionTab), Field("export.documentTypeId", "Dokumenttyp", _documentType, _selectionTab)),
-            FormFields.Pair(Field("export.projectId", "Projekt", _project, _selectionTab), Field("export.ownerUserId", "Besitzer", _owner, _selectionTab)),
-            FormFields.Pair(Field("export.sourceLocationId", "Aus dem Speicherort", _sourceLocation, _selectionTab), Field("export.sourceFolder", "Aus dem Ordner", _sourceFolder, _selectionTab)),
+            Note(T("Die Filter gelten zusammen; leer: alle Dokumente.", "The filters apply together; empty: all documents.")),
+            FormFields.Pair(Field("export.correspondentId", T("Korrespondent", "Correspondent"), _correspondent, _selectionTab), Field("export.documentTypeId", T("Dokumenttyp", "Document type"), _documentType, _selectionTab)),
+            FormFields.Pair(Field("export.projectId", T("Projekt", "Project"), _project, _selectionTab), Field("export.ownerUserId", T("Besitzer", "Owner"), _owner, _selectionTab)),
+            FormFields.Pair(Field("export.sourceLocationId", T("Aus dem Speicherort", "From the storage location"), _sourceLocation, _selectionTab), Field("export.sourceFolder", T("Aus dem Ordner", "From the folder"), _sourceFolder, _selectionTab)),
             Field("export.tags", "Tags", _tags, _selectionTab));
         _targetTab.Content = Panel(
-            Field("export.targetLocationId", "Zielspeicherort", _targetLocation, _targetTab, "Wohin die Kopien kommen (nicht der Speicherort, aus dem sie stammen)."),
-            Field("export.pathTemplate", "Ablagevorlage", _pathTemplate, _targetTab, "Platzhalter eines Speicherorts wie {Year} {Correspondent} {DocumentType} {Title} {Ext}. Leer: {Year}/{Title}{Ext}."));
+            Field("export.targetLocationId", T("Zielspeicherort", "Target storage location"), _targetLocation, _targetTab, T("Wohin die Kopien kommen (nicht der Speicherort, aus dem sie stammen).", "Where the copies go (not the storage location they come from).")),
+            Field("export.pathTemplate", T("Ablagevorlage", "Filing template"), _pathTemplate, _targetTab, T("Platzhalter eines Speicherorts wie {Year} {Correspondent} {DocumentType} {Title} {Ext}. Leer: {Year}/{Title}{Ext}.", "Placeholders of a storage location such as {Year} {Correspondent} {DocumentType} {Title} {Ext}. Empty: {Year}/{Title}{Ext}.")));
         _history.Content = _runs;
         Tabs.Items.Add(_general);
         Tabs.Items.Add(_backupTab);
@@ -1083,8 +1083,8 @@ public sealed class MatPaperExportForm : MatPaperForm
         var task = _task;
         var isNew = task.Id == 0;
         var isBackup = task.Type == "backup";
-        Frame.TitleText.Text = isNew ? (isBackup ? "Neue Sicherung" : "Neuer Export") : $"{(isBackup ? "Sicherung" : "Export")} „{task.Name}“";
-        Frame.Subtitle = isBackup ? "Der MatPaper-Server sichert sich selbst in einen seiner Ordner." : "Der MatPaper-Server kopiert Dokumente nach einer Vorlage in einen anderen Speicherort.";
+        Frame.TitleText.Text = isNew ? (isBackup ? T("Neue Sicherung", "New backup") : T("Neuer Export", "New export")) : F("{0} „{1}“", "{0} “{1}”", isBackup ? T("Sicherung", "Backup") : "Export", task.Name);
+        Frame.Subtitle = isBackup ? T("Der MatPaper-Server sichert sich selbst in einen seiner Ordner.", "The MatPaper server backs itself up into one of its folders.") : T("Der MatPaper-Server kopiert Dokumente nach einer Vorlage in einen anderen Speicherort.", "The MatPaper server copies documents by a template into another storage location.");
         _name.Text = task.Name;
         _enabled.IsChecked = task.Enabled;
         _cron.Show(task.Cron, task.NextRun);
@@ -1096,13 +1096,13 @@ public sealed class MatPaperExportForm : MatPaperForm
         var export = task.Export ?? new MatPaperExportSettings();
         var locations = Choices.StorageLocations.Select(location => new MatPaperRef(location.Id, location.Name)).ToList();
         _tags.Fill(Choices.Tags, export.Tags);
-        _correspondent.Fill(Choices.Correspondents, export.Correspondent, "Alle");
-        _documentType.Fill(Choices.DocumentTypes, export.DocumentType, "Alle");
-        _project.Fill(Choices.Projects, export.Project, "Alle");
-        _owner.Fill(Choices.Users, export.Owner, "Alle");
-        _sourceLocation.Fill(locations, export.SourceLocation, "Alle");
+        _correspondent.Fill(Choices.Correspondents, export.Correspondent, T("Alle", "All"));
+        _documentType.Fill(Choices.DocumentTypes, export.DocumentType, T("Alle", "All"));
+        _project.Fill(Choices.Projects, export.Project, T("Alle", "All"));
+        _owner.Fill(Choices.Users, export.Owner, T("Alle", "All"));
+        _sourceLocation.Fill(locations, export.SourceLocation, T("Alle", "All"));
         _sourceFolder.Text = export.SourceFolder;
-        _targetLocation.Fill(locations, export.TargetLocation, "Wählen …");
+        _targetLocation.Fill(locations, export.TargetLocation, T("Wählen …", "Choose …"));
         _pathTemplate.Text = export.PathTemplate;
         _backupTab.IsVisible = isBackup;
         _selectionTab.IsVisible = _targetTab.IsVisible = !isBackup;
@@ -1136,23 +1136,23 @@ public sealed class MatPaperExportForm : MatPaperForm
         MatPaperExportTask? saved = null;
         if (await TryAsync(async () => saved = await MatPaperTaskService.SaveExportAsync(task)))
         {
-            Done?.Invoke($"„{saved!.Name}“ ist auf dem MatPaper-Server gespeichert.");
+            Done?.Invoke(F("„{0}“ ist auf dem MatPaper-Server gespeichert.", "“{0}” is saved on the MatPaper server.", saved!.Name));
         }
     }
 
     protected override async Task DeleteAsync()
     {
-        if (_task.Id > 0 && await ConfirmAsync($"„{_task.Name}“ löschen?", "Die Aufgabe geht auf dem MatPaper-Server; was sie schon geschrieben hat, bleibt.") &&
+        if (_task.Id > 0 && await ConfirmAsync(F("„{0}“ löschen?", "Delete “{0}”?", _task.Name), T("Die Aufgabe geht auf dem MatPaper-Server; was sie schon geschrieben hat, bleibt.", "The task is removed from the MatPaper server; what it has already written stays.")) &&
             await TryAsync(() => MatPaperTaskService.DeleteExportAsync(_task.Id)))
         {
-            Done?.Invoke($"„{_task.Name}“ ist gelöscht.");
+            Done?.Invoke(F("„{0}“ ist gelöscht.", "“{0}” is deleted.", _task.Name));
         }
     }
 
     private async Task BrowseTargetAsync()
     {
         var server = new MatPaperImportRule { Type = "filesystem", Filesystem = new MatPaperFilesystemSource() };
-        if (await BrowseDialog.PickAsync(this, "Ordner des Servers wählen", path => MatPaperTaskService.BrowseImportAsync(server, "local-folders", path), Text(_targetPath)) is { } chosen)
+        if (await BrowseDialog.PickAsync(this, T("Ordner des Servers wählen", "Choose a server folder"), path => MatPaperTaskService.BrowseImportAsync(server, "local-folders", path), Text(_targetPath)) is { } chosen)
         {
             _targetPath.Text = chosen;
         }
@@ -1166,19 +1166,19 @@ public sealed class MatPaperExportForm : MatPaperForm
 public sealed class MatPaperConnectionForm : MatPaperForm
 {
     private static readonly string[] Kinds = ["imap", "pop3", "smb", "googledrive", "onedrive"];
-    private readonly TabItem _general = new() { Header = "Allgemein" };
-    private readonly TabItem _signIn = new() { Header = "Anmeldung" };
+    private readonly TabItem _general = new() { Header = T("Allgemein", "General") };
+    private readonly TabItem _signIn = new() { Header = T("Anmeldung", "Sign-in") };
     private readonly TextBox _name = new();
-    private readonly ComboBox _kind = new() { MinWidth = 260, ItemsSource = new[] { "IMAP-Postfach", "POP3-Postfach", "Netzwerkfreigabe (SMB)", "Google Drive", "OneDrive" } };
+    private readonly ComboBox _kind = new() { MinWidth = 260, ItemsSource = new[] { T("IMAP-Postfach", "IMAP mailbox"), T("POP3-Postfach", "POP3 mailbox"), T("Netzwerkfreigabe (SMB)", "Network share (SMB)"), "Google Drive", "OneDrive" } };
     private readonly TextBox _host = new();
     private readonly NumericUpDown _port = new() { Minimum = 1, Maximum = 65535, FormatString = "0", Width = 140 };
     private readonly ToggleSwitch _ssl = new();
-    private readonly TextBox _share = new() { Watermark = "Dokumente/MatPaper" };
+    private readonly TextBox _share = new() { Watermark = T("Dokumente/MatPaper", "Documents/MatPaper") };
     private readonly TextBox _domain = new();
     private readonly TextBox _rootFolder = new();
     private readonly TextBox _driveId = new();
     private readonly TextBox _rootItem = new();
-    private readonly ComboBox _authMode = new() { MinWidth = 240, ItemsSource = new[] { "Passwort", "OAuth (Google oder Microsoft)" } };
+    private readonly ComboBox _authMode = new() { MinWidth = 240, ItemsSource = new[] { T("Passwort", "Password"), T("OAuth (Google oder Microsoft)", "OAuth (Google or Microsoft)") } };
     private readonly ComboBox _provider = new() { MinWidth = 200, ItemsSource = new[] { "Google", "Microsoft" } };
     private readonly TextBox _username = new();
     private readonly TextBox _password = new() { PasswordChar = '●' };
@@ -1186,7 +1186,7 @@ public sealed class MatPaperConnectionForm : MatPaperForm
     private readonly TextBox _clientSecret = new() { PasswordChar = '●' };
     private readonly TextBox _redirect = new() { IsReadOnly = true };
     private readonly TextBlock _oauthState = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly Button _connect = Ui.Button("globe", "Im Browser verbinden", "MatButton.Primary");
+    private readonly Button _connect = Ui.Button("globe", T("Im Browser verbinden", "Connect in the browser"), "MatButton.Primary");
     private readonly StackPanel _mailParts;
     private readonly StackPanel _smbParts;
     private readonly MatFormField _hostField;
@@ -1200,32 +1200,32 @@ public sealed class MatPaperConnectionForm : MatPaperForm
     private MatPaperConnection _connection = new();
 
     public MatPaperConnectionForm()
-        : base("Neue Verbindung")
+        : base(T("Neue Verbindung", "New connection"))
     {
         AutomationProperties.SetName(_name, "Name");
-        AutomationProperties.SetName(_kind, "Art");
+        AutomationProperties.SetName(_kind, T("Art", "Type"));
         AutomationProperties.SetName(_host, "Server");
-        AutomationProperties.SetName(_username, "Benutzername");
-        AutomationProperties.SetName(_password, "Passwort");
-        AutomationProperties.SetName(_clientId, "Client-ID");
-        AutomationProperties.SetName(_clientSecret, "Client-Secret");
+        AutomationProperties.SetName(_username, T("Benutzername", "User name"));
+        AutomationProperties.SetName(_password, T("Passwort", "Password"));
+        AutomationProperties.SetName(_clientId, T("Client-ID", "Client ID"));
+        AutomationProperties.SetName(_clientSecret, T("Client-Secret", "Client secret"));
         _kind.SelectionChanged += (_, _) => ShowKind();
         _authMode.SelectionChanged += (_, _) => ShowKind();
         _hostField = Field("host", "Server", _host, _general);
-        _mailParts = Panel(FormFields.Pair(Field("port", "Port", _port, _general), new Panel()), Switches(FormFields.SwitchRow("Verschlüsselt (SSL/TLS)", null, _ssl)));
-        _smbParts = Panel(FormFields.Pair(Field("share", "Freigabe", _share, _general, "Die Freigabe, auf Wunsch mit einem Ordner darin (Dokumente/MatPaper)."), Field("domain", "Domäne", _domain, _general)));
-        _rootFolderField = Field("rootFolderId", "Ordner-ID", _rootFolder, _general, "Der Ordner, an dem die Verbindung beginnt; leer: Meine Ablage.");
-        _oneDriveParts = Panel(FormFields.Pair(Field("driveId", "Laufwerk-ID", _driveId, _general, "Ein anderes Laufwerk (eine SharePoint-Bibliothek); leer: das eigene OneDrive."),
-            Field("rootItemId", "Ordner-ID", _rootItem, _general, "Leer: die oberste Ebene.")));
+        _mailParts = Panel(FormFields.Pair(Field("port", "Port", _port, _general), new Panel()), Switches(FormFields.SwitchRow(T("Verschlüsselt (SSL/TLS)", "Encrypted (SSL/TLS)"), null, _ssl)));
+        _smbParts = Panel(FormFields.Pair(Field("share", T("Freigabe", "Share"), _share, _general, T("Die Freigabe, auf Wunsch mit einem Ordner darin (Dokumente/MatPaper).", "The share, optionally with a folder in it (Documents/MatPaper).")), Field("domain", T("Domäne", "Domain"), _domain, _general)));
+        _rootFolderField = Field("rootFolderId", T("Ordner-ID", "Folder ID"), _rootFolder, _general, T("Der Ordner, an dem die Verbindung beginnt; leer: Meine Ablage.", "The folder where the connection starts; empty: My Drive."));
+        _oneDriveParts = Panel(FormFields.Pair(Field("driveId", T("Laufwerk-ID", "Drive ID"), _driveId, _general, T("Ein anderes Laufwerk (eine SharePoint-Bibliothek); leer: das eigene OneDrive.", "Another drive (a SharePoint library); empty: your own OneDrive.")),
+            Field("rootItemId", T("Ordner-ID", "Folder ID"), _rootItem, _general, T("Leer: die oberste Ebene.", "Empty: the top level."))));
         _general.Content = Panel(
-            Field("name", "Name", _name, _general, "So heißt die Verbindung in den Regeln, z. B. „Postfach Anna“."),
-            Field("kind", "Art", _kind, _general),
+            Field("name", "Name", _name, _general, T("So heißt die Verbindung in den Regeln, z. B. „Postfach Anna“.", "The connection’s name in the rules, e.g. “Anna’s mailbox”.")),
+            Field("kind", T("Art", "Type"), _kind, _general),
             _hostField, _mailParts, _smbParts, _rootFolderField, _oneDriveParts);
 
-        _authField = Field("authMode", "Anmeldung", _authMode, _signIn);
-        _providerField = Field("provider", "Anbieter", _provider, _signIn);
-        _usernameField = Field("username", "Benutzername", _username, _signIn);
-        _passwordField = Field("password", "Passwort", _password, _signIn, "Bleibt auf dem MatPaper-Server und wird nie wieder angezeigt.");
+        _authField = Field("authMode", T("Anmeldung", "Sign-in"), _authMode, _signIn);
+        _providerField = Field("provider", T("Anbieter", "Provider"), _provider, _signIn);
+        _usernameField = Field("username", T("Benutzername", "User name"), _username, _signIn);
+        _passwordField = Field("password", T("Passwort", "Password"), _password, _signIn, T("Bleibt auf dem MatPaper-Server und wird nie wieder angezeigt.", "Stays on the MatPaper server and is never shown again."));
         _connect.Click += (_, _) =>
         {
             if (_connection.ConnectUrl is { } url)
@@ -1235,8 +1235,8 @@ public sealed class MatPaperConnectionForm : MatPaperForm
         };
         _oauthState.Themed("MatText.Muted");
         _oauthParts = Panel(
-            FormFields.Pair(Field("oauthClientId", "Client-ID", _clientId, _signIn), Field("oauthClientSecret", "Client-Secret", _clientSecret, _signIn, "Bleibt auf dem MatPaper-Server; leer lassen behält das gespeicherte.")),
-            Field("redirectUri", "Weiterleitungs-Adresse", _redirect, _signIn, "Diese Adresse trägst du bei Google oder Microsoft für die App ein."),
+            FormFields.Pair(Field("oauthClientId", T("Client-ID", "Client ID"), _clientId, _signIn), Field("oauthClientSecret", T("Client-Secret", "Client secret"), _clientSecret, _signIn, T("Bleibt auf dem MatPaper-Server; leer lassen behält das gespeicherte.", "Stays on the MatPaper server; leave it empty to keep the saved one."))),
+            Field("redirectUri", T("Weiterleitungs-Adresse", "Redirect address"), _redirect, _signIn, T("Diese Adresse trägst du bei Google oder Microsoft für die App ein.", "You enter this address for the app at Google or Microsoft.")),
             _oauthState,
             new ActionBar { Margin = new Thickness(0, 8, 0, 0), Children = { _connect } });
         _signIn.Content = Panel(_authField, _providerField, _usernameField, _passwordField, _oauthParts);
@@ -1294,19 +1294,19 @@ public sealed class MatPaperConnectionForm : MatPaperForm
             // stay: the account is connected in the browser next
             await LoadConnectionAsync(saved.Id, saved.Kind);
             Tabs.SelectedItem = _signIn;
-            Frame.Message.Show($"„{saved.Name}“ ist gespeichert. Verbinde jetzt das Konto im Browser.", InfoSeverity.Success);
+            Frame.Message.Show(F("„{0}“ ist gespeichert. Verbinde jetzt das Konto im Browser.", "“{0}” is saved. Now connect the account in the browser.", saved.Name), InfoSeverity.Success);
             return;
         }
 
-        Done?.Invoke($"„{saved.Name}“ ist auf dem MatPaper-Server gespeichert.");
+        Done?.Invoke(F("„{0}“ ist auf dem MatPaper-Server gespeichert.", "“{0}” is saved on the MatPaper server.", saved.Name));
     }
 
     protected override async Task DeleteAsync()
     {
-        if (_connection.Id > 0 && await ConfirmAsync($"„{_connection.Name}“ löschen?", "Die Verbindung geht auf dem MatPaper-Server mit ihrem gespeicherten Zugang.") &&
+        if (_connection.Id > 0 && await ConfirmAsync(F("„{0}“ löschen?", "Delete “{0}”?", _connection.Name), T("Die Verbindung geht auf dem MatPaper-Server mit ihrem gespeicherten Zugang.", "The connection is removed from the MatPaper server with its saved access.")) &&
             await TryAsync(() => MatPaperTaskService.DeleteConnectionAsync(_connection.Id)))
         {
-            Done?.Invoke($"„{_connection.Name}“ ist gelöscht.");
+            Done?.Invoke(F("„{0}“ ist gelöscht.", "“{0}” is deleted.", _connection.Name));
         }
     }
 
@@ -1317,8 +1317,8 @@ public sealed class MatPaperConnectionForm : MatPaperForm
         _connection = id is { } known ? await MatPaperTaskService.GetConnectionAsync(known) : new MatPaperConnection { Kind = kind ?? "imap", Port = 993, UseSsl = true };
         var connection = _connection;
         var isNew = connection.Id == 0;
-        Frame.TitleText.Text = isNew ? "Neue Verbindung" : $"Verbindung „{connection.Name}“";
-        Frame.Subtitle = "Eine Verbindung merkt sich ein Postfach, eine Freigabe oder ein Cloud-Laufwerk; Passwörter und Zugänge bleiben auf dem MatPaper-Server.";
+        Frame.TitleText.Text = isNew ? T("Neue Verbindung", "New connection") : F("Verbindung „{0}“", "Connection “{0}”", connection.Name);
+        Frame.Subtitle = T("Eine Verbindung merkt sich ein Postfach, eine Freigabe oder ein Cloud-Laufwerk; Passwörter und Zugänge bleiben auf dem MatPaper-Server.", "A connection remembers a mailbox, a share or a cloud drive; passwords and access stay on the MatPaper server.");
         _name.Text = connection.Name;
         _kind.SelectedIndex = Math.Max(0, Array.IndexOf(Kinds, connection.Kind));
         _kind.IsEnabled = isNew;
@@ -1334,14 +1334,14 @@ public sealed class MatPaperConnectionForm : MatPaperForm
         _provider.SelectedIndex = connection.Provider == "microsoft" ? 1 : 0;
         _username.Text = connection.Username;
         _password.Text = "";
-        _password.Watermark = connection.HasPassword ? "gespeichert – leer lassen, um es zu behalten" : "";
+        _password.Watermark = connection.HasPassword ? T("gespeichert – leer lassen, um es zu behalten", "saved – leave empty to keep it") : "";
         _clientId.Text = connection.OauthClientId;
         _clientSecret.Text = "";
-        _clientSecret.Watermark = connection.HasClientSecret ? "gespeichert – leer lassen, um es zu behalten" : "";
-        _redirect.Text = connection.RedirectUri ?? "(erst mit einer öffentlichen Adresse des MatPaper-Servers, System → Einstellungen)";
+        _clientSecret.Watermark = connection.HasClientSecret ? T("gespeichert – leer lassen, um es zu behalten", "saved – leave empty to keep it") : "";
+        _redirect.Text = connection.RedirectUri ?? T("(erst mit einer öffentlichen Adresse des MatPaper-Servers, System → Einstellungen)", "(only with a public address of the MatPaper server, System → Settings)");
         _oauthState.Text = connection.IsOAuthConnected
-            ? $"Das Konto ist verbunden{(connection.OauthConnectedAt is { } at ? $" (seit {Formats.When(at)})" : "")}."
-            : isNew ? "Speichere die Verbindung; dann verbindest du das Konto im Browser bei Google oder Microsoft." : "Das Konto ist noch nicht verbunden – „Im Browser verbinden“ öffnet den MatPaper-Server, dort stimmst du bei Google oder Microsoft zu.";
+            ? F("Das Konto ist verbunden{0}.", "The account is connected{0}.", connection.OauthConnectedAt is { } at ? F(" (seit {0})", " (since {0})", Formats.When(at)) : "")
+            : isNew ? T("Speichere die Verbindung; dann verbindest du das Konto im Browser bei Google oder Microsoft.", "Save the connection; then you connect the account in the browser at Google or Microsoft.") : T("Das Konto ist noch nicht verbunden – „Im Browser verbinden“ öffnet den MatPaper-Server, dort stimmst du bei Google oder Microsoft zu.", "The account is not connected yet – “Connect in the browser” opens the MatPaper server, where you agree at Google or Microsoft.");
         _connect.IsEnabled = connection.ConnectUrl is not null;
         DeleteButton.IsVisible = !isNew;
         ShowKind();
@@ -1359,7 +1359,7 @@ public sealed class MatPaperConnectionForm : MatPaperForm
         _oneDriveParts.IsVisible = kind == "onedrive";
         _authField.IsVisible = kind is "imap" or "pop3";
         _providerField.IsVisible = kind is "imap" or "pop3" && oauth;
-        _usernameField.Label = oauth ? "E-Mail-Adresse des Kontos" : "Benutzername";
+        _usernameField.Label = oauth ? T("E-Mail-Adresse des Kontos", "E-mail address of the account") : T("Benutzername", "User name");
         _passwordField.IsVisible = !oauth;
         _oauthParts.IsVisible = oauth;
     }

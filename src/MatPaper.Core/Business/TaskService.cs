@@ -68,7 +68,7 @@ public static class TaskService
     public static LibraryTask SetEnabled(Guid id, bool enabled)
     {
         AccessPolicy.EnsureConfigurationEditable();
-        var task = Find(id) ?? throw new BusinessException("Diese Aufgabe gibt es nicht mehr.");
+        var task = Find(id) ?? throw new BusinessException(T("Diese Aufgabe gibt es nicht mehr.", "This task no longer exists."));
         var saved = task with { IsEnabled = enabled, UpdateDate = AppClock.Now };
         TaskStore.UpdateTasks(tasks => [.. tasks.Where(other => other.Id != id), saved]);
         RaiseChanged();
@@ -126,7 +126,7 @@ public static class TaskService
     /// </summary>
     public static Task<LibraryTaskRun> RunAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var task = Find(id) ?? throw new BusinessException("Diese Aufgabe gibt es nicht mehr.");
+        var task = Find(id) ?? throw new BusinessException(T("Diese Aufgabe gibt es nicht mehr.", "This task no longer exists."));
         EnsureRunnable(task);
         return Start(task, quietWhenEmpty: false, cancellationToken);
     }
@@ -228,22 +228,22 @@ public static class TaskService
     {
         if (task.Name.Length == 0)
         {
-            throw new BusinessException("Gib der Aufgabe einen Namen.", nameof(LibraryTask.Name));
+            throw new BusinessException(T("Gib der Aufgabe einen Namen.", "Give the task a name."), nameof(LibraryTask.Name));
         }
 
         if (task.Name.Length > 80)
         {
-            throw new BusinessException("Der Name ist zu lang (höchstens 80 Zeichen).", nameof(LibraryTask.Name));
+            throw new BusinessException(T("Der Name ist zu lang (höchstens 80 Zeichen).", "The name is too long (at most 80 characters)."), nameof(LibraryTask.Name));
         }
 
         if (TaskStore.LoadTasks().Any(other => other.Id != task.Id && other.Name.Equals(task.Name, StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new BusinessException($"Eine Aufgabe „{task.Name}“ gibt es schon.", nameof(LibraryTask.Name));
+            throw new BusinessException(F("Eine Aufgabe „{0}“ gibt es schon.", "A task “{0}” already exists.", task.Name), nameof(LibraryTask.Name));
         }
 
         if (task.LibraryId is { } libraryId && LibraryService.Find(libraryId) is null)
         {
-            throw new BusinessException("Diese Bibliothek gibt es auf diesem Computer nicht mehr.", nameof(LibraryTask.LibraryId));
+            throw new BusinessException(T("Diese Bibliothek gibt es auf diesem Computer nicht mehr.", "This library no longer exists on this computer."), nameof(LibraryTask.LibraryId));
         }
 
         var schedule = task.Schedule;
@@ -253,13 +253,13 @@ public static class TaskService
         if (!allowed || !Enum.IsDefined(schedule.Day))
         {
             throw new BusinessException(task.Kind == LibraryTaskKind.Import
-                ? "Ein Import überwacht seinen Ordner oder läuft von Hand."
-                : "Ein Export läuft von Hand, stündlich, täglich oder wöchentlich.", nameof(LibraryTask.Schedule));
+                ? T("Ein Import überwacht seinen Ordner oder läuft von Hand.", "An import watches its folder or runs manually.")
+                : T("Ein Export läuft von Hand, stündlich, täglich oder wöchentlich.", "An export runs manually, hourly, daily or weekly."), nameof(LibraryTask.Schedule));
         }
 
         if (schedule.Minute is < 0 or > 59)
         {
-            throw new BusinessException("Die Minute ist eine Zahl von 0 bis 59.", nameof(LibraryTask.Schedule));
+            throw new BusinessException(T("Die Minute ist eine Zahl von 0 bis 59.", "The minute is a number from 0 to 59."), nameof(LibraryTask.Schedule));
         }
 
         if (task.Kind == LibraryTaskKind.Import)
@@ -272,7 +272,7 @@ public static class TaskService
             if (task.Export!.Selection.SavedSearchId is { } searchId && LibraryService.Current is { } open && (task.LibraryId is null || task.LibraryId == open.Id) &&
                 SearchService.Find(searchId) is null)
             {
-                throw new BusinessException("Diese gespeicherte Suche gibt es in der Bibliothek nicht (mehr).", nameof(ExportTaskSettings.Selection));
+                throw new BusinessException(T("Diese gespeicherte Suche gibt es in der Bibliothek nicht (mehr).", "This saved search doesn’t exist in the library (anymore)."), nameof(ExportTaskSettings.Selection));
             }
         }
     }
@@ -284,22 +284,22 @@ public static class TaskService
         const string Folder = nameof(ImportTaskSettings.Folder);
         if (import.Folder.Length == 0)
         {
-            throw new BusinessException("Wähle den Ordner, aus dem die Dokumente kommen.", Folder);
+            throw new BusinessException(T("Wähle den Ordner, aus dem die Dokumente kommen.", "Choose the folder the documents come from."), Folder);
         }
 
         if (!Path.IsPathFullyQualified(import.Folder))
         {
-            throw new BusinessException($"„{import.Folder}“ ist kein vollständiger Pfad eines Ordners.", Folder);
+            throw new BusinessException(F("„{0}“ ist kein vollständiger Pfad eines Ordners.", "“{0}” isn’t the full path of a folder.", import.Folder), Folder);
         }
 
         if (!Directory.Exists(import.Folder))
         {
-            throw new BusinessException($"Den Ordner „{import.Folder}“ gibt es nicht (oder er ist gerade nicht erreichbar).", Folder);
+            throw new BusinessException(F("Den Ordner „{0}“ gibt es nicht (oder er ist gerade nicht erreichbar).", "The folder “{0}” doesn’t exist (or can’t be reached right now).", import.Folder), Folder);
         }
 
         if (LibraryContaining(import.Folder) is { } library)
         {
-            throw new BusinessException($"Der Ordner liegt in der Bibliothek „{library}“ – neue Dateien dort findet MatPaper von selbst.", Folder);
+            throw new BusinessException(F("Der Ordner liegt in der Bibliothek „{0}“ – neue Dateien dort findet MatPaper von selbst.", "The folder is inside the library “{0}” – MatPaper finds new files there by itself.", library), Folder);
         }
 
         var invalid = Path.GetInvalidFileNameChars().Where(ch => ch is not '*' and not '?').ToArray();
@@ -307,18 +307,18 @@ public static class TaskService
         {
             if (pattern.IndexOfAny(invalid) >= 0 || pattern.Contains('/') || pattern.Contains('\\') || pattern.Contains("..", StringComparison.Ordinal))
             {
-                throw new BusinessException($"„{pattern}“ ist kein Muster für Dateinamen. Beispiele: *.pdf  oder  Scan*.pdf; *.jpg", nameof(ImportTaskSettings.Pattern));
+                throw new BusinessException(F("„{0}“ ist kein Muster für Dateinamen. Beispiele: *.pdf  oder  Scan*.pdf; *.jpg", "“{0}” isn’t a pattern for file names. Examples: *.pdf  or  Scan*.pdf; *.jpg", pattern), nameof(ImportTaskSettings.Pattern));
             }
         }
 
         if (!Enum.IsDefined(import.AfterImport))
         {
-            throw new BusinessException("Diese Auswahl gibt es nicht.", nameof(ImportTaskSettings.AfterImport));
+            throw new BusinessException(T("Diese Auswahl gibt es nicht.", "That choice doesn’t exist."), nameof(ImportTaskSettings.AfterImport));
         }
 
         if (import.Tags.Any(tag => tag.Length is 0 or > 60))
         {
-            throw new BusinessException("Ein Tag hat 1 bis 60 Zeichen.", nameof(ImportTaskSettings.Tags));
+            throw new BusinessException(T("Ein Tag hat 1 bis 60 Zeichen.", "A tag has 1 to 60 characters."), nameof(ImportTaskSettings.Tags));
         }
     }
 
@@ -336,7 +336,7 @@ public static class TaskService
 
         if (!Enum.IsDefined(export.Selection.Scope))
         {
-            throw new BusinessException("Diese Auswahl gibt es nicht.", nameof(ExportTaskSettings.Selection));
+            throw new BusinessException(T("Diese Auswahl gibt es nicht.", "That choice doesn’t exist."), nameof(ExportTaskSettings.Selection));
         }
     }
 
@@ -393,8 +393,8 @@ public static class TaskService
         var session = LibraryService.RequireSession();
         if (task.LibraryId is { } libraryId && libraryId != session.Library.Id)
         {
-            var name = LibraryService.Find(libraryId)?.Name ?? "einer anderen Bibliothek";
-            throw new BusinessException($"„{task.Name}“ gehört zur Bibliothek „{name}“ – öffne sie, um die Aufgabe auszuführen.");
+            var name = LibraryService.Find(libraryId)?.Name ?? T("einer anderen Bibliothek", "another library");
+            throw new BusinessException(F("„{0}“ gehört zur Bibliothek „{1}“ – öffne sie, um die Aufgabe auszuführen.", "“{0}” belongs to the library “{1}” – open it to run the task.", task.Name, name));
         }
 
         if (task.Kind == LibraryTaskKind.Import)
@@ -409,7 +409,7 @@ public static class TaskService
         if (!Running.TryAdd(task.Id, stop))
         {
             stop.Dispose();
-            throw new BusinessException($"„{task.Name}“ läuft gerade.");
+            throw new BusinessException(F("„{0}“ läuft gerade.", "“{0}” is running right now.", task.Name));
         }
 
         var run = Task.Run(() => RunOnPoolAsync(task, quietWhenEmpty, stop), CancellationToken.None);
@@ -436,12 +436,12 @@ public static class TaskService
         }
         catch (OperationCanceledException)
         {
-            run = run with { State = TaskRunState.Cancelled, Summary = "Abgebrochen.", Log = [.. run.Log, "Abgebrochen."] };
+            run = run with { State = TaskRunState.Cancelled, Summary = T("Abgebrochen.", "Cancelled."), Log = [.. run.Log, T("Abgebrochen.", "Cancelled.")] };
         }
         catch (Exception ex) when (ex is BusinessException or IOException or UnauthorizedAccessException or Platform.StorageException)
         {
             error = ex as BusinessException ?? new BusinessException(ex.Message);
-            run = run with { State = TaskRunState.Failed, Summary = ex.Message, Log = [.. run.Log, "Fehler: " + ex.Message] };
+            run = run with { State = TaskRunState.Failed, Summary = ex.Message, Log = [.. run.Log, T("Fehler: ", "Error: ") + ex.Message] };
             Log.Warning($"Task {task.Name}: {ex.Message}");
         }
         finally
@@ -472,37 +472,37 @@ public static class TaskService
 
     private static async Task<LibraryTaskRun> RunImportAsync(LibraryTask task, LibraryTaskRun run, CancellationToken cancellationToken)
     {
-        var import = task.Import ?? throw new BusinessException("Der Aufgabe fehlt der Ordner.", nameof(ImportTaskSettings.Folder));
+        var import = task.Import ?? throw new BusinessException(T("Der Aufgabe fehlt der Ordner.", "The task has no folder."), nameof(ImportTaskSettings.Folder));
         var taken = await ImportService.TakeFolderAsync(import, cancellationToken);
         var result = taken.Result;
         var parts = new List<string>
         {
-            result.Added.Count switch { 0 => "Nichts Neues", 1 => "1 Dokument in den Eingang", var count => $"{count} Dokumente in den Eingang" },
+            result.Added.Count switch { 0 => T("Nichts Neues", "Nothing new"), 1 => T("1 Dokument in den Eingang", "1 document into the inbox"), var count => F("{0} Dokumente in den Eingang", "{0} documents into the inbox", count) },
         };
         if (result.Duplicates.Count > 0)
         {
-            parts.Add(result.Duplicates.Count == 1 ? "1 hatte die Bibliothek schon" : $"{result.Duplicates.Count} hatte die Bibliothek schon");
+            parts.Add(result.Duplicates.Count == 1 ? T("1 hatte die Bibliothek schon", "1 was already in the library") : F("{0} hatte die Bibliothek schon", "{0} were already in the library", result.Duplicates.Count));
         }
 
         if (result.Blocked is { Count: > 0 } blocked)
         {
-            parts.Add(blocked.Count == 1 ? "1 gesperrt" : $"{blocked.Count} gesperrt");
+            parts.Add(blocked.Count == 1 ? T("1 gesperrt", "1 blocked") : F("{0} gesperrt", "{0} blocked", blocked.Count));
         }
 
         if (result.Failed.Count > 0)
         {
-            parts.Add(result.Failed.Count == 1 ? "1 Fehler" : $"{result.Failed.Count} Fehler");
+            parts.Add(result.Failed.Count == 1 ? T("1 Fehler", "1 error") : F("{0} Fehler", "{0} errors", result.Failed.Count));
         }
 
         var log = taken.Log.ToList();
         if (taken.Moved > 0)
         {
-            log.Add(taken.Moved == 1 ? $"1 Datei nach „{ImportService.ImportedFolder}“ verschoben." : $"{taken.Moved} Dateien nach „{ImportService.ImportedFolder}“ verschoben.");
+            log.Add(taken.Moved == 1 ? F("1 Datei nach „{0}“ verschoben.", "1 file moved to “{0}”.", ImportService.ImportedFolder) : F("{0} Dateien nach „{1}“ verschoben.", "{0} files moved to “{1}”.", taken.Moved, ImportService.ImportedFolder));
         }
 
         if (taken.Deleted > 0)
         {
-            log.Add(taken.Deleted == 1 ? "1 Datei im Ordner gelöscht." : $"{taken.Deleted} Dateien im Ordner gelöscht.");
+            log.Add(taken.Deleted == 1 ? T("1 Datei im Ordner gelöscht.", "1 file deleted in the folder.") : F("{0} Dateien im Ordner gelöscht.", "{0} files deleted in the folder.", taken.Deleted));
         }
 
         return run with
@@ -516,7 +516,7 @@ public static class TaskService
 
     private static async Task<LibraryTaskRun> RunExportAsync(LibraryTask task, LibraryTaskRun run, CancellationToken cancellationToken)
     {
-        var export = task.Export ?? throw new BusinessException("Der Aufgabe fehlt der Zielordner.", nameof(ExportTaskSettings.TargetFolder));
+        var export = task.Export ?? throw new BusinessException(T("Der Aufgabe fehlt der Zielordner.", "The task has no target folder."), nameof(ExportTaskSettings.TargetFolder));
         if (ExportService.TargetProblem(export.TargetFolder) is { } problem)
         {
             throw new BusinessException(problem, nameof(ExportTaskSettings.TargetFolder));
@@ -527,26 +527,26 @@ public static class TaskService
             cancellationToken);
         var parts = new List<string>
         {
-            result.Copied switch { 0 => "Nichts kopiert", 1 => "1 Dokument kopiert", var count => $"{count} Dokumente kopiert" },
+            result.Copied switch { 0 => T("Nichts kopiert", "Nothing copied"), 1 => T("1 Dokument kopiert", "1 document copied"), var count => F("{0} Dokumente kopiert", "{0} documents copied", count) },
         };
         if (result.Moved > 0)
         {
-            parts.Add($"{result.Moved} verschoben");
+            parts.Add(F("{0} verschoben", "{0} moved", result.Moved));
         }
 
         if (result.Updated > 0)
         {
-            parts.Add($"{result.Updated} mit neuen Metadaten");
+            parts.Add(F("{0} mit neuen Metadaten", "{0} with new metadata", result.Updated));
         }
 
         if (result.Unchanged > 0)
         {
-            parts.Add($"{result.Unchanged} unverändert");
+            parts.Add(F("{0} unverändert", "{0} unchanged", result.Unchanged));
         }
 
         if (result.Failed.Count > 0)
         {
-            parts.Add(result.Failed.Count == 1 ? "1 Fehler" : $"{result.Failed.Count} Fehler");
+            parts.Add(result.Failed.Count == 1 ? T("1 Fehler", "1 error") : F("{0} Fehler", "{0} errors", result.Failed.Count));
         }
 
         return run with
@@ -554,7 +554,7 @@ public static class TaskService
             State = result.Failed.Count > 0 ? TaskRunState.Failed : TaskRunState.Success,
             Items = result.Changed,
             Summary = string.Join(" · ", parts) + ".",
-            Log = [$"{documents.Count} Dokumente nach {export.TargetFolder}", .. result.Log],
+            Log = [F("{0} Dokumente nach {1}", "{0} documents to {1}", documents.Count, export.TargetFolder), .. result.Log],
         };
     }
 
@@ -591,7 +591,7 @@ public static class TaskService
         }
 
         TaskStore.UpdateRuns(runs => [.. runs.Select(run => run.State == TaskRunState.Running && !Running.ContainsKey(run.TaskId)
-            ? run with { State = TaskRunState.Cancelled, Finished = run.Started, Summary = "Unterbrochen: MatPaper wurde beendet.", Log = [.. run.Log, "Unterbrochen: MatPaper wurde beendet."] }
+            ? run with { State = TaskRunState.Cancelled, Finished = run.Started, Summary = T("Unterbrochen: MatPaper wurde beendet.", "Interrupted: MatPaper was closed."), Log = [.. run.Log, T("Unterbrochen: MatPaper wurde beendet.", "Interrupted: MatPaper was closed.")] }
             : run)]);
     }
 
@@ -626,10 +626,10 @@ public static class TaskService
                 foreach (var folder in folders.Where(folder => !tasks.Any(task => task.Import?.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase) == true)))
                 {
                     var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
-                    var unique = name.Length > 0 ? $"Ordner „{name}“" : "Überwachter Ordner";
+                    var unique = name.Length > 0 ? F("Ordner „{0}“", "Folder “{0}”", name) : T("Überwachter Ordner", "Watched folder");
                     for (var number = 2; tasks.Any(task => task.Name.Equals(unique, StringComparison.CurrentCultureIgnoreCase)); number++)
                     {
-                        unique = $"{(name.Length > 0 ? $"Ordner „{name}“" : "Überwachter Ordner")} ({number})";
+                        unique = $"{(name.Length > 0 ? F("Ordner „{0}“", "Folder “{0}”", name) : T("Überwachter Ordner", "Watched folder"))} ({number})";
                     }
 
                     tasks.Add(new LibraryTask

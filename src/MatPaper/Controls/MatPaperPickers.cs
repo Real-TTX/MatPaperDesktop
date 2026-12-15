@@ -32,7 +32,7 @@ public sealed class RefBox : ComboBox
         if (none is not null)
         {
             _refs.Add(null);
-            names.Add(none);
+            names.Add(none == "Keiner" ? T("Keiner", "None") : none);
         }
 
         foreach (var entry in entries)
@@ -83,7 +83,7 @@ public sealed class TagChecks : WrapPanel
 
         if (_boxes.Count == 0)
         {
-            Children.Add(new TextBlock { Text = "Der MatPaper-Server hat noch keine Tags." }.Themed("MatText.Muted"));
+            Children.Add(new TextBlock { Text = T("Der MatPaper-Server hat noch keine Tags.", "The MatPaper server has no tags yet.") }.Themed("MatText.Muted"));
         }
     }
 
@@ -96,10 +96,11 @@ public sealed class TagChecks : WrapPanel
 /// </summary>
 public sealed class CronBox : StackPanel
 {
-    private static readonly (string Name, string Cron)[] Presets =
+    private static (string Name, string Cron)[] Presets =>
     [
-        ("Vorlage wählen …", ""), ("Nur von Hand", ""), ("Alle 5 Minuten", "*/5 * * * *"), ("Alle 15 Minuten", "*/15 * * * *"), ("Stündlich", "0 * * * *"),
-        ("Täglich um 03:00", "0 3 * * *"), ("Täglich um 08:00", "0 8 * * *"), ("Montags um 04:00", "0 4 * * 1"), ("Monatlich am 1. um 03:00", "0 3 1 * *"),
+        (T("Vorlage wählen …", "Choose a preset …"), ""), (T("Nur von Hand", "Only by hand"), ""), (T("Alle 5 Minuten", "Every 5 minutes"), "*/5 * * * *"),
+        (T("Alle 15 Minuten", "Every 15 minutes"), "*/15 * * * *"), (T("Stündlich", "Hourly"), "0 * * * *"), (T("Täglich um 03:00", "Daily at 03:00"), "0 3 * * *"),
+        (T("Täglich um 08:00", "Daily at 08:00"), "0 8 * * *"), (T("Montags um 04:00", "Mondays at 04:00"), "0 4 * * 1"), (T("Monatlich am 1. um 03:00", "Monthly on the 1st at 03:00"), "0 3 1 * *"),
     ];
 
     private readonly TextBox _cron = new() { Width = 200, Watermark = "0 8 * * *" };
@@ -110,8 +111,8 @@ public sealed class CronBox : StackPanel
 
     public CronBox()
     {
-        AutomationProperties.SetName(_cron, "Zeitplan (Cron)");
-        AutomationProperties.SetName(_presets, "Zeitplan-Vorlage");
+        AutomationProperties.SetName(_cron, T("Zeitplan (Cron)", "Schedule (cron)"));
+        AutomationProperties.SetName(_presets, T("Zeitplan-Vorlage", "Schedule preset"));
         _words.Themed("MatText.Muted");
         _presets.Margin = new Thickness(10, 0, 0, 0);
         _presets.SelectionChanged += (_, _) =>
@@ -147,7 +148,7 @@ public sealed class CronBox : StackPanel
     private void Describe()
     {
         var words = MatPaperTaskService.DescribeCron(Cron);
-        var next = Cron == _savedCron && _nextRun is { } at ? $" · nächster Lauf: {Formats.When(at)}" : Cron.Length > 0 && Cron != _savedCron ? " · der nächste Lauf steht nach dem Speichern fest" : "";
-        _words.Text = words + next + (Cron.Length > 0 ? " (Zeitzone des MatPaper-Servers)" : "");
+        var next = Cron == _savedCron && _nextRun is { } at ? T(" · nächster Lauf: ", " · next run: ") + Formats.When(at) : Cron.Length > 0 && Cron != _savedCron ? T(" · der nächste Lauf steht nach dem Speichern fest", " · the next run is known after saving") : "";
+        _words.Text = words + next + (Cron.Length > 0 ? T(" (Zeitzone des MatPaper-Servers)", " (time zone of the MatPaper server)") : "");
     }
 }

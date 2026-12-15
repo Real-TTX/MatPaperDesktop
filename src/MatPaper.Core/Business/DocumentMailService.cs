@@ -50,11 +50,11 @@ public static class DocumentMailService
     {
         var title = TitleOf(document);
         var text = new StringBuilder()
-            .AppendLine("Guten Tag,")
+            .AppendLine(T("Guten Tag,", "Hello,"))
             .AppendLine()
-            .AppendLine($"anbei das Dokument „{title}“.")
+            .AppendLine(F("anbei das Dokument „{0}“.", "please find attached the document “{0}”.", title))
             .AppendLine()
-            .Append("Viele Grüße");
+            .Append(T("Viele Grüße", "Kind regards"));
         return new DocumentMail { To = defaultTo, Subject = title, Text = text.ToString() };
     }
 
@@ -68,8 +68,8 @@ public static class DocumentMailService
                 if (await matPaper.MailStatusAsync(cancellationToken) is { Available: true } status)
                 {
                     return new MailWayInfo(MailWay.MatPaper, status.Via == "matsmtp"
-                        ? "Wird über MatPaper gesendet (mit dem Mailserver, den MatPaper nutzt); Antworten gehen an deine Adresse in MatPaper."
-                        : "Wird über MatPaper gesendet (MatPaper nutzt dafür seine MatCloud); Antworten gehen an deine Adresse in MatPaper.",
+                        ? T("Wird über MatPaper gesendet (mit dem Mailserver, den MatPaper nutzt); Antworten gehen an deine Adresse in MatPaper.", "Sent through MatPaper (with the mail server MatPaper uses); replies go to your address in MatPaper.")
+                        : T("Wird über MatPaper gesendet (MatPaper nutzt dafür seine MatCloud); Antworten gehen an deine Adresse in MatPaper.", "Sent through MatPaper (MatPaper uses its MatCloud for this); replies go to your address in MatPaper."),
                         status.TaxAdvisor ?? "");
                 }
             }
@@ -89,19 +89,19 @@ public static class DocumentMailService
                     if (status.Available)
                     {
                         return new MailWayInfo(MailWay.MatCloud,
-                            $"Wird über MatCloud gesendet: von {status.SenderAddress}. Heute gesendet: {status.SentToday} von {status.DailyLimit}.");
+                            F("Wird über MatCloud gesendet: von {0}. Heute gesendet: {1} von {2}.", "Sent through MatCloud: from {0}. Sent today: {1} of {2}.", status.SenderAddress, status.SentToday, status.DailyLimit));
                     }
 
-                    return new MailWayInfo(MailWay.MailProgram, (status.Note ?? "Diese MatCloud versendet keine Mails.") + " Die Mail wird in deinem Mailprogramm geöffnet.");
+                    return new MailWayInfo(MailWay.MailProgram, (status.Note ?? T("Diese MatCloud versendet keine Mails.", "This MatCloud doesn’t send mail.")) + T(" Die Mail wird in deinem Mailprogramm geöffnet.", " The mail opens in your mail program."));
                 }
                 catch (Exception exception) when (exception is CloudException or HttpRequestException or TaskCanceledException)
                 {
-                    return new MailWayInfo(MailWay.MailProgram, "MatCloud ist gerade nicht erreichbar. Die Mail wird in deinem Mailprogramm geöffnet.");
+                    return new MailWayInfo(MailWay.MailProgram, T("MatCloud ist gerade nicht erreichbar. Die Mail wird in deinem Mailprogramm geöffnet.", "MatCloud can’t be reached right now. The mail opens in your mail program."));
                 }
             }
         }
 
-        return new MailWayInfo(MailWay.MailProgram, "Die Mail wird in deinem Mailprogramm geöffnet (mit MatCloud verbunden ginge sie direkt hinaus).");
+        return new MailWayInfo(MailWay.MailProgram, T("Die Mail wird in deinem Mailprogramm geöffnet (mit MatCloud verbunden ginge sie direkt hinaus).", "The mail opens in your mail program (connected to MatCloud, it would go out directly)."));
     }
 
     /// <summary>
@@ -111,7 +111,7 @@ public static class DocumentMailService
     public static async Task<IReadOnlyList<string>> SendAsync(long id, DocumentMail mail, MailWay way, CancellationToken cancellationToken = default)
     {
         var session = LibraryService.RequireSession();
-        var document = session.Index.Find(id) ?? throw new BusinessException("Dieses Dokument gibt es nicht mehr.");
+        var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         switch (way)
         {
             case MailWay.MatPaper:
@@ -120,7 +120,7 @@ public static class DocumentMailService
                 var (to, cc) = Check(mail, needsRecipient: false);
                 if (session.Source is not MatPaperSource matPaper)
                 {
-                    throw new BusinessException("Diese Bibliothek liegt nicht in MatPaper.");
+                    throw new BusinessException(T("Diese Bibliothek liegt nicht in MatPaper.", "This library isn’t in MatPaper."));
                 }
 
                 var sent = await matPaper.SendMailAsync(document, string.Join(", ", to), string.Join(", ", cc), mail.Subject.Trim(), mail.Text, cancellationToken);
@@ -136,10 +136,10 @@ public static class DocumentMailService
                 var content = await File.ReadAllBytesAsync(path, cancellationToken);
                 if (content.Length > MailContract.MaxMessageBytes * 3L / 4 - 64 * 1024)
                 {
-                    throw new BusinessException($"Die Datei ist zu groß für eine Mail über MatCloud ({Format.Bytes(content.Length)}; höchstens etwa 14 MB).");
+                    throw new BusinessException(F("Die Datei ist zu groß für eine Mail über MatCloud ({0}; höchstens etwa 14 MB).", "The file is too large for a mail through MatCloud ({0}; at most about 14 MB).", Format.Bytes(content.Length)));
                 }
 
-                using var client = CloudSyncService.ConnectedClient() ?? throw new BusinessException("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).");
+                using var client = CloudSyncService.ConnectedClient() ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
                 var message = new MailMessage
                 {
                     To = to,
@@ -164,7 +164,7 @@ public static class DocumentMailService
                 }
                 catch (HttpRequestException)
                 {
-                    throw new BusinessException("MatCloud ist nicht erreichbar. Die Mail wurde nicht gesendet.");
+                    throw new BusinessException(T("MatCloud ist nicht erreichbar. Die Mail wurde nicht gesendet.", "MatCloud can’t be reached. The mail wasn’t sent."));
                 }
 
                 Log.Info($"Document {id} sent by mail through MatCloud.");
@@ -172,7 +172,7 @@ public static class DocumentMailService
             }
 
             default:
-                throw new BusinessException("Diese Mail wird im Mailprogramm geöffnet, nicht von hier gesendet.");
+                throw new BusinessException(T("Diese Mail wird im Mailprogramm geöffnet, nicht von hier gesendet.", "This mail opens in the mail program; it isn’t sent from here."));
         }
     }
 
@@ -180,7 +180,7 @@ public static class DocumentMailService
     public static async Task<string> WriteForMailProgramAsync(long id, DocumentMail mail, string? folder = null, CancellationToken cancellationToken = default)
     {
         var session = LibraryService.RequireSession();
-        var document = session.Index.Find(id) ?? throw new BusinessException("Dieses Dokument gibt es nicht mehr.");
+        var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         var (to, cc) = Check(mail, needsRecipient: false);
         var content = await File.ReadAllBytesAsync(await DocumentService.GetLocalFileAsync(id, cancellationToken), cancellationToken);
         var directory = folder ?? Path.Combine(Path.GetTempPath(), "MatPaper-Mail");
@@ -223,28 +223,28 @@ public static class DocumentMailService
         var cc = AddressesOf(mail.Cc);
         if (needsRecipient && to.Count == 0)
         {
-            throw new BusinessException("An wen soll die Mail gehen?", "to");
+            throw new BusinessException(T("An wen soll die Mail gehen?", "Who should the mail go to?"), "to");
         }
 
         if (to.FirstOrDefault(address => !IsAddress(address)) is { } wrongTo)
         {
-            throw new BusinessException($"„{wrongTo}“ ist keine Mailadresse.", "to");
+            throw new BusinessException(F("„{0}“ ist keine Mailadresse.", "“{0}” isn’t a mail address.", wrongTo), "to");
         }
 
         if (cc.FirstOrDefault(address => !IsAddress(address)) is { } wrongCc)
         {
-            throw new BusinessException($"„{wrongCc}“ ist keine Mailadresse.", "cc");
+            throw new BusinessException(F("„{0}“ ist keine Mailadresse.", "“{0}” isn’t a mail address.", wrongCc), "cc");
         }
 
         if (to.Count + cc.Count > MailContract.MaxRecipients)
         {
-            throw new BusinessException($"Höchstens {MailContract.MaxRecipients} Empfänger.", "to");
+            throw new BusinessException(F("Höchstens {0} Empfänger.", "At most {0} recipients.", MailContract.MaxRecipients), "to");
         }
 
         var subject = mail.Subject.Trim();
         if (subject.Length == 0 || subject.Length > MailContract.MaxSubjectLength || subject.Any(char.IsControl))
         {
-            throw new BusinessException($"Der Betreff braucht 1 bis {MailContract.MaxSubjectLength} Zeichen in einer Zeile.", "subject");
+            throw new BusinessException(F("Der Betreff braucht 1 bis {0} Zeichen in einer Zeile.", "The subject needs 1 to {0} characters on one line.", MailContract.MaxSubjectLength), "subject");
         }
 
         return (to, cc);

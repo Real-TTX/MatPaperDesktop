@@ -48,7 +48,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
         if (Library.Kind == LibraryKind.NetworkShare)
         {
             var address = NetworkShares.Parse(Library.ShareAddress)
-                ?? throw new StorageException(StorageErrorKind.Unreachable, $"„{Library.ShareAddress}“ ist keine Adresse einer Freigabe.");
+                ?? throw new StorageException(StorageErrorKind.Unreachable, F("„{0}“ ist keine Adresse einer Freigabe.", "“{0}” isn’t the address of a share.", Library.ShareAddress));
             _root = await NetworkShares.ConnectAsync(address, Library.UserName, password, Library.Id, cancellationToken);
         }
         else
@@ -58,7 +58,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
 
         if (!Directory.Exists(_root))
         {
-            throw new StorageException(StorageErrorKind.Unreachable, $"Der Ordner „{_root}“ ist nicht erreichbar.");
+            throw new StorageException(StorageErrorKind.Unreachable, F("Der Ordner „{0}“ ist nicht erreichbar.", "The folder “{0}” can’t be reached.", _root));
         }
 
         // a library of a newer MatPaper (a newer format) is only read: this one does not know what the newer one writes
@@ -111,7 +111,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
         var root = RootOrThrow;
         if (!Directory.Exists(root))
         {
-            throw new StorageException(StorageErrorKind.Unreachable, $"Der Ordner „{root}“ ist nicht erreichbar.");
+            throw new StorageException(StorageErrorKind.Unreachable, F("Der Ordner „{0}“ ist nicht erreichbar.", "The folder “{0}” can’t be reached.", root));
         }
 
         var known = index.All().ToDictionary(document => document.Path, StringComparer.OrdinalIgnoreCase);
@@ -251,7 +251,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
         var root = RootOrThrow;
         if (!Directory.Exists(LibraryLayout.DataDirectory(root)) && !Directory.Exists(root))
         {
-            throw new StorageException(StorageErrorKind.Unreachable, $"Der Ordner „{root}“ ist nicht erreichbar.");
+            throw new StorageException(StorageErrorKind.Unreachable, F("Der Ordner „{0}“ ist nicht erreichbar.", "The folder “{0}” can’t be reached.", root));
         }
 
         var (entries, offsets) = LibraryJournal.ReadNew(root, deviceId, ReadOffsets(index));
@@ -357,7 +357,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
         var local = LibraryLayout.ToLocal(RootOrThrow, document.Path);
         return File.Exists(local)
             ? Task.FromResult(local)
-            : throw new StorageException(StorageErrorKind.Unreachable, $"Die Datei „{document.FileName}“ ist nicht mehr da oder nicht erreichbar.");
+            : throw new StorageException(StorageErrorKind.Unreachable, F("Die Datei „{0}“ ist nicht mehr da oder nicht erreichbar.", "The file “{0}” is gone or can’t be reached.", document.FileName));
     }
 
     public Task<string?> GetLibraryTextAsync(DocumentRecord document, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
@@ -370,7 +370,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
             var local = LibraryLayout.ToLocal(root, document.Path);
             if (!File.Exists(local))
             {
-                throw new BusinessException($"Die Datei „{document.FileName}“ ist nicht mehr da. Lies die Bibliothek neu ein.");
+                throw new BusinessException(F("Die Datei „{0}“ ist nicht mehr da. Lies die Bibliothek neu ein.", "The file “{0}” is gone. Scan the library again.", document.FileName));
             }
 
             meta = meta with { Token = meta.Token ?? document.Meta.Token ?? Guid.NewGuid(), OriginalFileName = meta.OriginalFileName ?? document.FileName };
@@ -404,7 +404,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
             journal.Add(Entry(JournalChange.Document, target));
             Journal(journal);
             Reindex(index, target);
-            return index.FindByPath(target) ?? throw new BusinessException("Das Dokument ist nach dem Speichern nicht mehr da.");
+            return index.FindByPath(target) ?? throw new BusinessException(T("Das Dokument ist nach dem Speichern nicht mehr da.", "The document is gone after saving."));
         }, cancellationToken);
 
     /// <summary>Whether a document lies where the template puts it with its metadata of now (then a change moves it along).</summary>
@@ -649,7 +649,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
     {
         if (!CanWrite)
         {
-            throw new BusinessException($"Die Bibliothek „{Library.Name}“ kann nur gelesen werden.");
+            throw new BusinessException(F("Die Bibliothek „{0}“ kann nur gelesen werden.", "The library “{0}” is read only.", Library.Name));
         }
     }
 

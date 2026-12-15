@@ -18,9 +18,9 @@ namespace MatPaper.Core.Business;
 /// </summary>
 public static class MatPaperTaskService
 {
-    public const string NoAdminMessage = "Import und Export richtet ein Administrator auf dem MatPaper-Server ein.";
+    public static string NoAdminMessage => T("Import und Export richtet ein Administrator auf dem MatPaper-Server ein.", "Import and export are set up by an administrator on the MatPaper server.");
 
-    public const string ReadOnlyMessage = "Diese Anmeldung darf in MatPaper nur lesen – melde den Computer mit einem Konto an, das schreiben darf.";
+    public static string ReadOnlyMessage => T("Diese Anmeldung darf in MatPaper nur lesen – melde den Computer mit einem Konto an, das schreiben darf.", "This sign-in can only read in MatPaper – sign the computer in with an account that may write.");
 
     private static readonly TimeSpan AccessKept = TimeSpan.FromMinutes(1);
     private static readonly object Gate = new();
@@ -303,13 +303,13 @@ public static class MatPaperTaskService
     {
         if (LibraryService.Current is not { Kind: LibraryKind.MatPaper } library)
         {
-            throw new BusinessException("Die geöffnete Bibliothek liegt nicht auf einem MatPaper-Server.");
+            throw new BusinessException(CoreLanguage.T("Die geöffnete Bibliothek liegt nicht auf einem MatPaper-Server.", "The open library isn’t on a MatPaper server."));
         }
 
         var access = await GetAccessAsync(cancellationToken: cancellationToken);
         if (!access.CanManage)
         {
-            throw new BusinessException(access.IsAdmin ? "Dieser MatPaper-Server kennt die Aufgaben über die API noch nicht – er braucht ein Update." : NoAdminMessage);
+            throw new BusinessException(access.IsAdmin ? CoreLanguage.T("Dieser MatPaper-Server kennt die Aufgaben über die API noch nicht – er braucht ein Update.", "This MatPaper server doesn’t offer the tasks through its API yet – it needs an update.") : NoAdminMessage);
         }
 
         if (changes && !access.CanWrite)
@@ -337,7 +337,7 @@ public static class MatPaperTaskService
     {
         if (refusal.Status == HttpStatusCode.Unauthorized)
         {
-            return new BusinessException("Der MatPaper-Server kennt die Anmeldung dieses Computers nicht (mehr) – melde ihn unter Bibliotheken neu an.");
+            return new BusinessException(T("Der MatPaper-Server kennt die Anmeldung dieses Computers nicht (mehr) – melde ihn unter Bibliotheken neu an.", "The MatPaper server doesn’t know this computer’s sign-in (anymore) – sign it in again under Libraries."));
         }
 
         var fields = refusal.Errors.Where(error => error.Key.Length > 0).ToDictionary(error => FieldOf(error.Key), error => error.Value, StringComparer.OrdinalIgnoreCase);
@@ -364,7 +364,7 @@ public static class MatPaperTaskService
     {
         if (string.IsNullOrWhiteSpace(cron))
         {
-            return "Nur von Hand";
+            return T("Nur von Hand", "Manual only");
         }
 
         var parts = cron.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -378,27 +378,28 @@ public static class MatPaperTaskService
         string Time() => $"{int.Parse(hour, CultureInfo.InvariantCulture):00}:{int.Parse(minute, CultureInfo.InvariantCulture):00}";
         if (minute.StartsWith("*/", StringComparison.Ordinal) && hour == "*" && day == "*" && month == "*" && weekday == "*")
         {
-            return $"Alle {minute[2..]} Minuten";
+            return F("Alle {0} Minuten", "Every {0} minutes", minute[2..]);
         }
 
         if (Number(minute) && hour == "*" && day == "*" && month == "*" && weekday == "*")
         {
-            return $"Stündlich zur Minute {minute}";
+            return F("Stündlich zur Minute {0}", "Hourly at minute {0}", minute);
         }
 
         if (Number(minute) && Number(hour) && day == "*" && month == "*" && weekday == "*")
         {
-            return $"Täglich um {Time()}";
+            return F("Täglich um {0}", "Daily at {0}", Time());
         }
 
         if (Number(minute) && Number(hour) && day == "*" && month == "*" && int.TryParse(weekday, out var dayOfWeek) && dayOfWeek is >= 0 and <= 7)
         {
-            return $"{CultureInfo.GetCultureInfo("de-DE").DateTimeFormat.GetDayName((DayOfWeek)(dayOfWeek % 7))}s um {Time()}";
+            var days = (IsGerman ? CultureInfo.GetCultureInfo("de-DE") : CultureInfo.DefaultThreadCurrentCulture ?? CultureInfo.CurrentCulture).DateTimeFormat;
+            return F("{0}s um {1}", "{0}s at {1}", days.GetDayName((DayOfWeek)(dayOfWeek % 7)), Time());
         }
 
         if (Number(minute) && Number(hour) && Number(day) && month == "*" && weekday == "*")
         {
-            return $"Monatlich am {day}. um {Time()}";
+            return F("Monatlich am {0}. um {1}", "Monthly on day {0} at {1}", day, Time());
         }
 
         return cron;

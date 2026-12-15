@@ -21,17 +21,17 @@ public static class SearchService
         var name = search.Name.Trim();
         if (name.Length == 0)
         {
-            throw new BusinessException("Gib der Suche einen Namen.", nameof(SavedSearch.Name));
+            throw new BusinessException(T("Gib der Suche einen Namen.", "Give the search a name."), nameof(SavedSearch.Name));
         }
 
         if (name.Length > 80)
         {
-            throw new BusinessException("Der Name ist zu lang (höchstens 80 Zeichen).", nameof(SavedSearch.Name));
+            throw new BusinessException(T("Der Name ist zu lang (höchstens 80 Zeichen).", "The name is too long (at most 80 characters)."), nameof(SavedSearch.Name));
         }
 
         if (List().Any(other => other.Id != search.Id && other.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new BusinessException($"Eine Suche „{name}“ gibt es schon.", nameof(SavedSearch.Name));
+            throw new BusinessException(F("Eine Suche „{0}“ gibt es schon.", "A search “{0}” already exists.", name), nameof(SavedSearch.Name));
         }
 
         var saved = search with { Name = name, UpdateDate = AppClock.Now };

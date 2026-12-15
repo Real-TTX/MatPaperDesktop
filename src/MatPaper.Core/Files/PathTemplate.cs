@@ -63,12 +63,12 @@ public static class PathTemplate
     {
         if (string.IsNullOrWhiteSpace(template))
         {
-            return "Gib eine Ablagevorlage an, z. B. " + Library.DefaultPathTemplate;
+            return T("Gib eine Ablagevorlage an, z. B. ", "Enter a filing template, e.g. ") + Library.DefaultPathTemplate;
         }
 
         if (template.Contains("..", StringComparison.Ordinal))
         {
-            return "Die Vorlage darf nicht aus der Bibliothek hinausführen (..).";
+            return T("Die Vorlage darf nicht aus der Bibliothek hinausführen (..).", "The template must not lead out of the library (..).");
         }
 
         var rest = template;
@@ -81,7 +81,7 @@ public static class PathTemplate
         {
             var close = rest.IndexOf('}', open);
             var unknown = close > open ? rest[open..(close + 1)] : rest[open..];
-            return $"Den Platzhalter {unknown} gibt es nicht. Möglich: {string.Join(" ", Tokens)}";
+            return F("Den Platzhalter {0} gibt es nicht. Möglich: {1}", "There is no placeholder {0}. Possible: {1}", unknown, string.Join(" ", Tokens));
         }
 
         return null;

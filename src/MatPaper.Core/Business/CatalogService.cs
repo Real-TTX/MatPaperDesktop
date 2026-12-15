@@ -43,18 +43,18 @@ public static partial class CatalogService
 {
     public static string KindName(CatalogKind kind) => kind switch
     {
-        CatalogKind.Correspondent => "Korrespondent",
-        CatalogKind.DocumentType => "Dokumenttyp",
-        CatalogKind.Tag => "Tag",
-        _ => "Projekt",
+        CatalogKind.Correspondent => T("Korrespondent", "Correspondent"),
+        CatalogKind.DocumentType => T("Dokumenttyp", "Document type"),
+        CatalogKind.Tag => T("Tag", "Tag"),
+        _ => T("Projekt", "Project"),
     };
 
     public static string KindPlural(CatalogKind kind) => kind switch
     {
-        CatalogKind.Correspondent => "Korrespondenten",
-        CatalogKind.DocumentType => "Dokumenttypen",
-        CatalogKind.Tag => "Tags",
-        _ => "Projekte",
+        CatalogKind.Correspondent => T("Korrespondenten", "Correspondents"),
+        CatalogKind.DocumentType => T("Dokumenttypen", "Document types"),
+        CatalogKind.Tag => T("Tags", "Tags"),
+        _ => T("Projekte", "Projects"),
     };
 
     /// <summary>Whether the lists can be changed here (not in an older MatPaper library, not a read-only one).</summary>
@@ -134,29 +134,29 @@ public static partial class CatalogService
         var name = input.Name.Trim();
         if (name.Length == 0)
         {
-            throw new BusinessException("Gib einen Namen an.", nameof(CatalogInput.Name));
+            throw new BusinessException(T("Gib einen Namen an.", "Enter a name."), nameof(CatalogInput.Name));
         }
 
         if (name.Length > 100)
         {
-            throw new BusinessException("Der Name ist zu lang (höchstens 100 Zeichen).", nameof(CatalogInput.Name));
+            throw new BusinessException(T("Der Name ist zu lang (höchstens 100 Zeichen).", "The name is too long (at most 100 characters)."), nameof(CatalogInput.Name));
         }
 
         if (PathTemplate.SanitizeTokenValue(name).Trim().Length == 0)
         {
-            throw new BusinessException("Der Name braucht Buchstaben oder Ziffern.", nameof(CatalogInput.Name));
+            throw new BusinessException(T("Der Name braucht Buchstaben oder Ziffern.", "The name needs letters or digits."), nameof(CatalogInput.Name));
         }
 
         var color = input.Color.Trim();
         if (color.Length > 0 && !HexColor().IsMatch(color))
         {
-            throw new BusinessException("Die Farbe ist ein Wert wie #c0392b.", nameof(CatalogInput.Color));
+            throw new BusinessException(T("Die Farbe ist ein Wert wie #c0392b.", "The color is a value like #c0392b."), nameof(CatalogInput.Color));
         }
 
         var email = input.Email.Trim();
         if (email.Length > 0 && (!email.Contains('@', StringComparison.Ordinal) || email.Contains(' ', StringComparison.Ordinal) || email.Length > 200))
         {
-            throw new BusinessException("Die E-Mail-Adresse ist eine wie info@stadtwerke.de.", nameof(CatalogInput.Email));
+            throw new BusinessException(T("Die E-Mail-Adresse ist eine wie info@stadtwerke.de.", "The email address is one like info@example.com."), nameof(CatalogInput.Email));
         }
 
         var original = input.OriginalName?.Trim();
@@ -164,18 +164,18 @@ public static partial class CatalogService
         var before = original is null ? null : existing.FirstOrDefault(entry => entry.Name.Equals(original, StringComparison.CurrentCultureIgnoreCase));
         if (original is not null && before is null)
         {
-            throw new BusinessException($"„{original}“ gibt es nicht mehr.");
+            throw new BusinessException(F("„{0}“ gibt es nicht mehr.", "“{0}” no longer exists.", original));
         }
 
         if (before is not null && !before.CanEdit)
         {
-            throw new BusinessException($"„{before.Name}“ ändert nur, wem es gehört ({before.Owner ?? "jemand anderem"}), oder ein Administrator.");
+            throw new BusinessException(F("„{0}“ ändert nur, wem es gehört ({1}), oder ein Administrator.", "Only its owner ({1}) or an administrator can change “{0}”.", before.Name, before.Owner ?? T("jemand anderem", "someone else")));
         }
 
         if (existing.Any(entry => entry.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase) &&
                                   !entry.Name.Equals(original ?? "", StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new BusinessException($"„{name}“ gibt es schon.", nameof(CatalogInput.Name));
+            throw new BusinessException(F("„{0}“ gibt es schon.", "“{0}” already exists.", name), nameof(CatalogInput.Name));
         }
 
         static string? Clean(string value) => value.Trim() is { Length: > 0 } text ? text : null;
@@ -231,7 +231,7 @@ public static partial class CatalogService
         {
             if (Find(kind, name) is { CanEdit: false } entry)
             {
-                throw new BusinessException($"„{entry.Name}“ löscht nur, wem es gehört ({entry.Owner ?? "jemand anderem"}), oder ein Administrator.");
+                throw new BusinessException(F("„{0}“ löscht nur, wem es gehört ({1}), oder ein Administrator.", "Only its owner ({1}) or an administrator can delete “{0}”.", entry.Name, entry.Owner ?? T("jemand anderem", "someone else")));
             }
 
             await session.OneByOneAsync(async () =>
@@ -288,12 +288,12 @@ public static partial class CatalogService
         session.EnsureWritable();
         if (!session.Source.CanEditCatalog)
         {
-            throw new BusinessException("Korrespondenten, Typen, Tags und Projekte einer MatPaper-Bibliothek werden auf dem MatPaper-Server verwaltet.");
+            throw new BusinessException(T("Korrespondenten, Typen, Tags und Projekte einer MatPaper-Bibliothek werden auf dem MatPaper-Server verwaltet.", "Correspondents, types, tags and projects of a MatPaper library are managed on the MatPaper server."));
         }
 
         if (!session.Source.CanEditCatalogKind(kind))
         {
-            throw new BusinessException("Dokumenttypen verwaltet auf dem MatPaper-Server ein Administrator.");
+            throw new BusinessException(T("Dokumenttypen verwaltet auf dem MatPaper-Server ein Administrator.", "Document types are managed by an administrator on the MatPaper server."));
         }
     }
 

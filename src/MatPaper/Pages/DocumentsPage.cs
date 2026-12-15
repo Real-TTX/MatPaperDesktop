@@ -27,14 +27,14 @@ namespace MatPaper.Pages;
 /// </summary>
 public sealed class DocumentsPage : UserControl
 {
-    private const string AllCorrespondents = "Alle Korrespondenten";
-    private const string AllTypes = "Alle Typen";
-    private const string AllTags = "Alle Tags";
-    private static readonly string[] Periods = ["Jeder Zeitraum", "Dieses Jahr", "Letztes Jahr", "Letzte 30 Tage", "Letzte 12 Monate"];
-    private static readonly string[] Sorts = ["Neu hinzugefügt", "Datum: neueste zuerst", "Datum: älteste zuerst", "Titel", "Korrespondent", "Betrag"];
+    private static string AllCorrespondents => T("Alle Korrespondenten", "All correspondents");
+    private static string AllTypes => T("Alle Typen", "All types");
+    private static string AllTags => T("Alle Tags", "All tags");
+    private static string[] Periods => [T("Jeder Zeitraum", "Any time"), T("Dieses Jahr", "This year"), T("Letztes Jahr", "Last year"), T("Letzte 30 Tage", "Last 30 days"), T("Letzte 12 Monate", "Last 12 months")];
+    private static string[] Sorts => [T("Neu hinzugefügt", "Newly added"), T("Datum: neueste zuerst", "Date: newest first"), T("Datum: älteste zuerst", "Date: oldest first"), T("Titel", "Title"), T("Korrespondent", "Correspondent"), T("Betrag", "Amount")];
 
-    private readonly PageFrame _frame = new("Alle Dokumente");
-    private readonly ListToolbar _toolbar = new("In Dokumenten suchen (Titel, Text, Namen)");
+    private readonly PageFrame _frame = new(T("Alle Dokumente", "All documents"));
+    private readonly ListToolbar _toolbar = new(T("In Dokumenten suchen (Titel, Text, Namen)", "Search documents (title, text, names)"));
     private readonly ComboBox _correspondent;
     private readonly ComboBox _type;
     private readonly ComboBox _tag;
@@ -42,39 +42,39 @@ public sealed class DocumentsPage : UserControl
     private readonly ComboBox _sort;
     private readonly ComboBox _inboxView;
     private readonly ToggleButton _listToggle = new() { Content = new MatIcon { Icon = "list", Size = 16 } };
-    private readonly Button _saveSearch = Ui.Button("filter", "Als Suche speichern");
+    private readonly Button _saveSearch = Ui.Button("filter", T("Als Suche speichern", "Save as search"));
     private readonly ListBox _documents = new() { SelectionMode = SelectionMode.Multiple };
     private readonly Border _listHeader = new();
     private readonly TextBlock _empty = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 };
     private readonly Pager _pager = new(hideWhenSingle: true);
-    private readonly Button _open = Ui.Button("eye", "Öffnen", "MatButton.Primary");
-    private readonly Button _review = Ui.Button("check", "Übernehmen");
-    private readonly Button _addTag = Ui.Button("tag", "Tag …");
-    private readonly Button _openFile = Ui.Button("external", "Mit Programm öffnen");
-    private readonly Button _reveal = Ui.Button("folder-open", "Im Ordner zeigen");
-    private readonly Button _export = Ui.Button("export", "Exportieren …");
-    private readonly Button _trash = Ui.Button("trash", "Papierkorb", "MatButton.Danger");
-    private readonly Button _block = Ui.Button("x-circle", "Löschen und sperren", "MatButton.Danger");
-    private readonly Button _add = Ui.Button("upload", "Hinzufügen", "MatButton.Primary");
+    private readonly Button _open = Ui.Button("eye", T("Öffnen", "Open"), "MatButton.Primary");
+    private readonly Button _review = Ui.Button("check", T("Übernehmen", "Confirm"));
+    private readonly Button _addTag = Ui.Button("tag", T("Tag …", "Tag …"));
+    private readonly Button _openFile = Ui.Button("external", T("Mit Programm öffnen", "Open with program"));
+    private readonly Button _reveal = Ui.Button("folder-open", T("Im Ordner zeigen", "Show in folder"));
+    private readonly Button _export = Ui.Button("export", T("Exportieren …", "Export …"));
+    private readonly Button _trash = Ui.Button("trash", T("Papierkorb", "Trash"), "MatButton.Danger");
+    private readonly Button _block = Ui.Button("x-circle", T("Löschen und sperren", "Delete and block"), "MatButton.Danger");
+    private readonly Button _add = Ui.Button("upload", T("Hinzufügen", "Add"), "MatButton.Primary");
     private readonly Controls.Spinner _working = new() { Width = 16, Height = 16, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
     private DocumentQuery _query = new();
-    private string _title = "Alle Dokumente";
+    private string _title = T("Alle Dokumente", "All documents");
     private Guid? _searchId;
     private bool _refreshPosted;
     private bool _filling;
 
     public DocumentsPage()
     {
-        _correspondent = _toolbar.AddChoice("Korrespondent", [AllCorrespondents], 190);
-        _type = _toolbar.AddChoice("Dokumenttyp", [AllTypes], 150);
-        _tag = _toolbar.AddChoice("Tag", [AllTags], 140);
-        _period = _toolbar.AddChoice("Zeitraum", Periods, 150);
-        _sort = _toolbar.AddChoice("Sortierung", Sorts, 190);
-        _inboxView = _toolbar.AddChoice("Eingang", ["Wartend", "Ignoriert"], 130);
+        _correspondent = _toolbar.AddChoice(T("Korrespondent", "Correspondent"), [AllCorrespondents], 190);
+        _type = _toolbar.AddChoice(T("Dokumenttyp", "Document type"), [AllTypes], 150);
+        _tag = _toolbar.AddChoice(T("Tag", "Tag"), [AllTags], 140);
+        _period = _toolbar.AddChoice(T("Zeitraum", "Period"), Periods, 150);
+        _sort = _toolbar.AddChoice(T("Sortierung", "Sort order"), Sorts, 190);
+        _inboxView = _toolbar.AddChoice(T("Eingang", "Inbox"), [T("Wartend", "Waiting"), T("Ignoriert", "Ignored")], 130);
         _inboxView.IsVisible = false;
         _listToggle.Themed("MatButton.Icon");
-        AutomationProperties.SetName(_listToggle, "Als Liste zeigen");
-        ToolTip.SetTip(_listToggle, "Liste oder Kacheln");
+        AutomationProperties.SetName(_listToggle, T("Als Liste zeigen", "Show as list"));
+        ToolTip.SetTip(_listToggle, T("Liste oder Kacheln", "List or tiles"));
         _listToggle.IsChecked = SettingsService.Get().ListView;
         _listToggle.IsCheckedChanged += (_, _) =>
         {
@@ -122,7 +122,7 @@ public sealed class DocumentsPage : UserControl
                 _ = TrashAsync();
             }
         };
-        AutomationProperties.SetName(_documents, "Dokumente");
+        AutomationProperties.SetName(_documents, T("Dokumente", "Documents"));
         AllowDrag();
 
         _empty.Themed("MatText.Muted");
@@ -143,7 +143,7 @@ public sealed class DocumentsPage : UserControl
         _review.Click += async (_, _) => await RunAsync(async () =>
         {
             var count = await DocumentService.ReviewAsync([.. Chosen.Select(document => document.Id)]);
-            return count == 1 ? "1 Dokument übernommen und abgelegt." : $"{count} Dokumente übernommen und abgelegt.";
+            return count == 1 ? T("1 Dokument übernommen und abgelegt.", "1 document confirmed and filed.") : F("{0} Dokumente übernommen und abgelegt.", "{0} documents confirmed and filed.", count);
         });
         _addTag.Click += async (_, _) => await AddTagAsync();
         _openFile.Click += async (_, _) => await OpenFileAsync(reveal: false);
@@ -151,7 +151,7 @@ public sealed class DocumentsPage : UserControl
         _export.Click += async (_, _) => await ExportAsync();
         _trash.Click += async (_, _) => await TrashAsync();
         _block.Click += async (_, _) => await BlockAsync();
-        _add.Click += async (_, _) => await AddFilesAsync(await FilePicker.PickDocumentsAsync(this, "Dokumente hinzufügen"));
+        _add.Click += async (_, _) => await AddFilesAsync(await FilePicker.PickDocumentsAsync(this, T("Dokumente hinzufügen", "Add documents")));
         _saveSearch.Click += (_, _) => Ui.MainOf(this)?.ShowSearchForm(_searchId, _searchId is null ? new SavedSearch { Scope = _query.Scope, Filter = CurrentFilter() } : null);
         ActionBar.SetSeparated(_trash, true);
         _frame.AddHeaderButton(_working);
@@ -223,10 +223,10 @@ public sealed class DocumentsPage : UserControl
 
         _title = search?.Name ?? name?.Name ?? scope switch
         {
-            DocumentScope.Inbox or DocumentScope.Ignored => "Eingang",
-            DocumentScope.Recent => "Zuletzt hinzugefügt",
-            DocumentScope.WithAmount => "Mit Betrag",
-            _ => "Alle Dokumente",
+            DocumentScope.Inbox or DocumentScope.Ignored => T("Eingang", "Inbox"),
+            DocumentScope.Recent => T("Zuletzt hinzugefügt", "Recently added"),
+            DocumentScope.WithAmount => T("Mit Betrag", "With amount"),
+            _ => T("Alle Dokumente", "All documents"),
         };
         _query = new DocumentQuery { Scope = search?.Scope ?? scope, Filter = filter, Sort = scope == DocumentScope.Inbox ? DocumentSort.Added : _query.Sort };
 
@@ -235,7 +235,7 @@ public sealed class DocumentsPage : UserControl
         _inboxView.IsVisible = search is null && name is null && scope is DocumentScope.Inbox or DocumentScope.Ignored && DocumentService.HasLibraryInbox;
         _inboxView.SelectedIndex = scope == DocumentScope.Ignored ? 1 : 0;
         _filling = false;
-        _saveSearch.Content = new IconLabel { Icon = "filter", Text = search is null ? "Als Suche speichern" : "Suche bearbeiten" };
+        _saveSearch.Content = new IconLabel { Icon = "filter", Text = search is null ? T("Als Suche speichern", "Save as search") : T("Suche bearbeiten", "Edit search") };
         FillChoices(filter);
         _documents.SelectedItems?.Clear();
         Load();
@@ -262,7 +262,7 @@ public sealed class DocumentsPage : UserControl
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Core.Platform.StorageException)
         {
-            ShowMessage($"Das ging nicht: {exception.Message}", InfoSeverity.Error);
+            ShowMessage(F("Das ging nicht: {0}", "That didn’t work: {0}", exception.Message), InfoSeverity.Error);
         }
         finally
         {
@@ -364,12 +364,15 @@ public sealed class DocumentsPage : UserControl
         var hasLibrary = LibraryService.Current is not null;
         _empty.IsVisible = page.Total == 0;
         _empty.Text = !hasLibrary
-            ? "Noch keine Bibliothek. Lege unter Bibliotheken eine an – einen Ordner, eine Freigabe der NAS oder einen MatPaper-Server."
+            ? T("Noch keine Bibliothek. Lege unter Bibliotheken eine an – einen Ordner, eine Freigabe der NAS oder einen MatPaper-Server.",
+                "No library yet. Create one under Libraries – a folder, a share on the NAS or a MatPaper server.")
             : query.Scope == DocumentScope.Ignored && query.Filter.IsEmpty
-                ? "Kein ignoriertes Dokument. Was du im Eingang ignorierst, bietet der MatPaper-Server nicht wieder an – hier holst du es zurück."
+                ? T("Kein ignoriertes Dokument. Was du im Eingang ignorierst, bietet der MatPaper-Server nicht wieder an – hier holst du es zurück.",
+                    "No ignored document. What you ignore in the inbox, the MatPaper server doesn’t offer again – here you bring it back.")
             : query.Scope == DocumentScope.Inbox && query.Filter.IsEmpty
-                ? "Der Eingang ist leer. Ziehe Dokumente hierher oder füge sie mit „Hinzufügen“ hinzu."
-                : query.Filter.IsEmpty ? "Noch keine Dokumente. Ziehe Dateien hierher oder füge sie mit „Hinzufügen“ hinzu." : "Keine Dokumente passen dazu.";
+                ? T("Der Eingang ist leer. Ziehe Dokumente hierher oder füge sie mit „Hinzufügen“ hinzu.", "The inbox is empty. Drag documents here or add them with “Add”.")
+                : query.Filter.IsEmpty ? T("Noch keine Dokumente. Ziehe Dateien hierher oder füge sie mit „Hinzufügen“ hinzu.", "No documents yet. Drag files here or add them with “Add”.")
+                    : T("Keine Dokumente passen dazu.", "No documents match.");
         _frame.TitleText.Text = _title;
         _frame.Subtitle = Summary(query, page.Total);
         _frame.ShowTools(hasLibrary);
@@ -379,11 +382,11 @@ public sealed class DocumentsPage : UserControl
     /// <summary>"12 Dokumente · 1.424,50 EUR" – the sum of the amounts of the whole list, never only of a page.</summary>
     private static string Summary(DocumentQuery query, int total)
     {
-        var text = total == 1 ? "1 Dokument" : $"{Formats.Count(total)} Dokumente";
+        var text = total == 1 ? T("1 Dokument", "1 document") : F("{0} Dokumente", "{0} documents", Formats.Count(total));
         var totals = DocumentService.Totals(query);
         if (totals.Count > 0)
         {
-            text += " · " + string.Join(" · ", totals.Select(sum => $"{sum.Gross.ToString("N2", Formats.German)} {sum.Currency} ({Formats.Count(sum.Count)} mit Betrag)"));
+            text += " · " + string.Join(" · ", totals.Select(sum => F("{0} {1} ({2} mit Betrag)", "{0} {1} ({2} with amount)", sum.Gross.ToString("N2", CultureInfo.CurrentCulture), sum.Currency, Formats.Count(sum.Count))));
         }
 
         return text;
@@ -405,7 +408,7 @@ public sealed class DocumentsPage : UserControl
             },
         };
         _documents.Padding = IsList ? new Thickness(0, 4) : new Thickness(0);
-        AutomationProperties.SetName(_listToggle, IsList ? "Als Kacheln zeigen" : "Als Liste zeigen");
+        AutomationProperties.SetName(_listToggle, IsList ? T("Als Kacheln zeigen", "Show as tiles") : T("Als Liste zeigen", "Show as list"));
     }
 
     private void UpdateActions()
@@ -420,10 +423,10 @@ public sealed class DocumentsPage : UserControl
         _reveal.IsVisible = LibraryService.CurrentRoot is not null;
         _reveal.IsEnabled = chosen.Count == 1;
         _export.IsEnabled = LibraryService.Current is not null && (chosen.Count > 0 || _documents.ItemCount > 0);
-        ToolTip.SetTip(_export, chosen.Count > 0 ? "Die gewählten Dokumente in einen Ordner kopieren" : "Alle Dokumente dieser Liste in einen Ordner kopieren");
+        ToolTip.SetTip(_export, chosen.Count > 0 ? T("Die gewählten Dokumente in einen Ordner kopieren", "Copy the chosen documents into a folder") : T("Alle Dokumente dieser Liste in einen Ordner kopieren", "Copy all documents of this list into a folder"));
         _trash.IsVisible = DocumentService.CanDelete;
         _trash.IsEnabled = canWrite && chosen.Count > 0 && chosen.All(document => document.IsOwner) && !AccessPolicy.IsDeleteDisabled;
-        _trash.Content = new IconLabel { Icon = "trash", Text = DocumentService.HasTrash ? "Papierkorb" : "Löschen" };
+        _trash.Content = new IconLabel { Icon = "trash", Text = DocumentService.HasTrash ? T("Papierkorb", "Trash") : T("Löschen", "Delete") };
         _block.IsVisible = DocumentService.CanBlock;
         _block.IsEnabled = _trash.IsEnabled;
         _add.IsEnabled = canWrite;
@@ -436,7 +439,7 @@ public sealed class DocumentsPage : UserControl
         var ids = chosen.Count > 0
             ? chosen.Select(document => document.Id).ToList()
             : DocumentService.QueryIds(_query with { Filter = CurrentFilter(), Sort = (DocumentSort)Math.Max(0, _sort.SelectedIndex) });
-        if (await FolderPicker.PickAsync(this, ids.Count == 1 ? "Ordner für das Dokument wählen" : $"Ordner für {ids.Count} Dokumente wählen") is not { } folder)
+        if (await FolderPicker.PickAsync(this, ids.Count == 1 ? T("Ordner für das Dokument wählen", "Choose a folder for the document") : F("Ordner für {0} Dokumente wählen", "Choose a folder for {0} documents", ids.Count)) is not { } folder)
         {
             return;
         }
@@ -453,20 +456,20 @@ public sealed class DocumentsPage : UserControl
     private async Task AddTagAsync()
     {
         var tags = CatalogService.List(CatalogKind.Tag);
-        var entries = tags.Select(tag => new ChoiceEntry(tag.Name, "tag", tag.Name, tag.DocumentCount == 1 ? "1 Dokument" : $"{Formats.Count(tag.DocumentCount)} Dokumente")).ToList();
+        var entries = tags.Select(tag => new ChoiceEntry(tag.Name, "tag", tag.Name, tag.DocumentCount == 1 ? T("1 Dokument", "1 document") : F("{0} Dokumente", "{0} documents", Formats.Count(tag.DocumentCount)))).ToList();
         if (entries.Count == 0)
         {
-            ShowMessage("Die Bibliothek hat noch keine Tags. Lege unter Tags einen an.", InfoSeverity.Info);
+            ShowMessage(T("Die Bibliothek hat noch keine Tags. Lege unter Tags einen an.", "The library has no tags yet. Create one under Tags."), InfoSeverity.Info);
             return;
         }
 
-        if (await ChooseDialog.ShowAsync(Ui.WindowOf(this), "Tag hinzufügen", "Hinzufügen", entries) is { } tag)
+        if (await ChooseDialog.ShowAsync(Ui.WindowOf(this), T("Tag hinzufügen", "Add tag"), T("Hinzufügen", "Add"), entries) is { } tag)
         {
             var ids = Chosen.Select(document => document.Id).ToList();
             await RunAsync(async () =>
             {
                 await DocumentService.ChangeTagAsync(ids, tag, add: true);
-                return $"„{tag}“ an {(ids.Count == 1 ? "1 Dokument" : $"{ids.Count} Dokumente")}.";
+                return ids.Count == 1 ? F("„{0}“ an 1 Dokument.", "“{0}” added to 1 document.", tag) : F("„{0}“ an {1} Dokumente.", "“{0}” added to {1} documents.", tag, ids.Count);
             });
         }
     }
@@ -504,7 +507,7 @@ public sealed class DocumentsPage : UserControl
             return;
         }
 
-        var what = chosen.Count == 1 ? $"„{chosen[0].DisplayTitle}“" : $"{chosen.Count} Dokumente";
+        var what = chosen.Count == 1 ? F("„{0}“", "“{0}”", chosen[0].DisplayTitle) : F("{0} Dokumente", "{0} documents", chosen.Count);
         if (!await DeleteQuestions.AskTrashAsync(this, what, chosen.Count > 1))
         {
             return;
@@ -513,7 +516,7 @@ public sealed class DocumentsPage : UserControl
         await RunAsync(async () =>
         {
             await DocumentService.TrashAsync([.. chosen.Select(document => document.Id)]);
-            return DocumentService.HasTrash ? $"{what} im Papierkorb." : $"{what} gelöscht.";
+            return DocumentService.HasTrash ? F("{0} im Papierkorb.", "{0} moved to the trash.", what) : F("{0} gelöscht.", "{0} deleted.", what);
         });
     }
 
@@ -525,7 +528,7 @@ public sealed class DocumentsPage : UserControl
             return;
         }
 
-        var what = chosen.Count == 1 ? $"„{chosen[0].DisplayTitle}“" : $"{chosen.Count} Dokumente";
+        var what = chosen.Count == 1 ? F("„{0}“", "“{0}”", chosen[0].DisplayTitle) : F("{0} Dokumente", "{0} documents", chosen.Count);
         if (!await DeleteQuestions.AskBlockAsync(this, what))
         {
             return;
@@ -534,7 +537,7 @@ public sealed class DocumentsPage : UserControl
         await RunAsync(async () =>
         {
             await DocumentService.BlockAsync([.. chosen.Select(document => document.Id)]);
-            return $"{what} gelöscht und gesperrt.";
+            return F("{0} gelöscht und gesperrt.", "{0} deleted and blocked.", what);
         });
     }
 
@@ -612,7 +615,7 @@ public sealed class DocumentsPage : UserControl
         ToolTip.SetTip(title, document.DisplayTitle);
         var line = new TextBlock
         {
-            Text = string.Join(" · ", new[] { document.Meta.Correspondent, document.EffectiveDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) }.Where(part => !string.IsNullOrEmpty(part))),
+            Text = string.Join(" · ", new[] { document.Meta.Correspondent, document.EffectiveDate.ToString("d", CultureInfo.CurrentCulture) }.Where(part => !string.IsNullOrEmpty(part))),
             FontSize = MatTokens.Type.FsXs,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = width,
@@ -628,12 +631,12 @@ public sealed class DocumentsPage : UserControl
         var badges = new StackPanel { Orientation = Orientation.Vertical, Spacing = 4, Margin = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
         if (!document.Meta.Reviewed)
         {
-            badges.Children.Add(new StatePill("Eingang", "mail", Tone.Accent));
+            badges.Children.Add(new StatePill(T("Eingang", "Inbox"), "mail", Tone.Accent));
         }
 
         if (document.Meta.GrossAmount is { } gross)
         {
-            badges.Children.Add(new StatePill($"{gross.ToString("N2", Formats.German)} {document.Meta.Currency ?? "EUR"}", "currency", Tone.Muted));
+            badges.Children.Add(new StatePill($"{gross.ToString("N2", CultureInfo.CurrentCulture)} {document.Meta.Currency ?? "EUR"}", "currency", Tone.Muted));
         }
 
         return badges;
@@ -652,7 +655,7 @@ public sealed class DocumentsPage : UserControl
     private static Control ListHeader()
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(RowColumns), Margin = new Thickness(16, 9, 16, 9) };
-        var titles = new[] { "", "Titel", "Korrespondent", "Typ", "Datum", "Tags", "Betrag" };
+        var titles = new[] { "", T("Titel", "Title"), T("Korrespondent", "Correspondent"), T("Typ", "Type"), T("Datum", "Date"), T("Tags", "Tags"), T("Betrag", "Amount") };
         for (var index = 0; index < titles.Length; index++)
         {
             var text = new TextBlock { Text = titles[index], FontSize = MatTokens.Type.FsSm, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 12, 0) };
@@ -681,13 +684,13 @@ public sealed class DocumentsPage : UserControl
         title.Children.Add(new TextBlock { Text = document.DisplayTitle, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
         if (!document.Meta.Reviewed)
         {
-            title.Children.Add(new TextBlock { Text = "Im Eingang", FontSize = MatTokens.Type.FsXs }.Use(TextBlock.ForegroundProperty, "Mat.AccentText"));
+            title.Children.Add(new TextBlock { Text = T("Im Eingang", "In the inbox"), FontSize = MatTokens.Type.FsXs }.Use(TextBlock.ForegroundProperty, "Mat.AccentText"));
         }
 
         grid.Children.Add(Ui.Cell(title, 0, 1));
         grid.Children.Add(Ui.Cell(Cell(document.Meta.Correspondent ?? "–"), 0, 2));
         grid.Children.Add(Ui.Cell(Cell(document.Meta.DocumentType ?? "–"), 0, 3));
-        grid.Children.Add(Ui.Cell(Cell(document.EffectiveDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)), 0, 4));
+        grid.Children.Add(Ui.Cell(Cell(document.EffectiveDate.ToString("d", CultureInfo.CurrentCulture)), 0, 4));
         var tags = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 12, 4) };
         var colours = CatalogService.List(CatalogKind.Tag).ToDictionary(entry => entry.Name, entry => entry.Color, StringComparer.CurrentCultureIgnoreCase);
         foreach (var tag in document.Meta.Tags.Take(3))
@@ -698,7 +701,7 @@ public sealed class DocumentsPage : UserControl
         }
 
         grid.Children.Add(Ui.Cell(tags, 0, 5));
-        var amount = Cell(document.Meta.GrossAmount is { } gross ? $"{gross.ToString("N2", Formats.German)} {document.Meta.Currency ?? "EUR"}" : "");
+        var amount = Cell(document.Meta.GrossAmount is { } gross ? $"{gross.ToString("N2", CultureInfo.CurrentCulture)} {document.Meta.Currency ?? "EUR"}" : "");
         amount.HorizontalAlignment = HorizontalAlignment.Right;
         grid.Children.Add(Ui.Cell(amount, 0, 6));
         AutomationProperties.SetName(grid, document.DisplayTitle);

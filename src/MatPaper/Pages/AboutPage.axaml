@@ -7,7 +7,7 @@
   <Border Background="{DynamicResource Mat.Surface}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="36,28" MaxWidth="680" HorizontalAlignment="Left" Spacing="18">
-        <TextBlock Text="Über MatPaper" Theme="{StaticResource MatText.PageTitle}" />
+        <TextBlock Text="{mat:T 'Über MatPaper', 'About MatPaper'}" Theme="{StaticResource MatText.PageTitle}" />
         <!-- What the window did meanwhile (a tag dropped in the menu) -->
         <controls:InfoBar x:Name="PageMessage" Margin="0" />
         <Border Theme="{StaticResource MatCard}" Padding="24">
@@ -18,8 +18,8 @@
                 <TextBlock FontSize="{DynamicResource Mat.FontSize2xl}" FontWeight="SemiBold">
                   <Run Text="Mat" /><Run Text="Paper" Foreground="{DynamicResource Mat.AccentText}" />
                 </TextBlock>
-                <TextBlock Text="MatPaper Desktop – für Windows und macOS" FontWeight="SemiBold" />
-                <TextBlock Text="Dokumente verwalten" Theme="{StaticResource MatText.Muted}" />
+                <TextBlock Text="{mat:T 'MatPaper Desktop – für Windows und macOS', 'MatPaper Desktop – for Windows and macOS'}" FontWeight="SemiBold" />
+                <TextBlock Text="{mat:T 'Dokumente verwalten', 'Manage documents'}" Theme="{StaticResource MatText.Muted}" />
                 <SelectableTextBlock x:Name="VersionText" FontSize="{DynamicResource Mat.FontSizeSm}" />
               </StackPanel>
             </StackPanel>
@@ -32,31 +32,31 @@
                   <TextBlock x:Name="UpdateText" Theme="{StaticResource MatText.Muted}" />
                 </StackPanel>
                 <Button Grid.Column="2" x:Name="UpdateButton" Click="OnUpdateClick" Margin="12,0,0,0" VerticalAlignment="Center">
-                  <controls:IconLabel x:Name="UpdateLabel" Icon="download" Text="Nach Updates suchen …" />
+                  <controls:IconLabel x:Name="UpdateLabel" Icon="download" Text="{mat:T 'Nach Updates suchen …', 'Check for updates …'}" />
                 </Button>
               </Grid>
             </Border>
             <TextBlock TextWrapping="Wrap" LineHeight="21"
-                       Text="MatPaper Desktop ist MatPaper für Windows und macOS. Es verwaltet deine Dokumente ohne Datenbank, die nur ein Computer lesen kann: Die Dateien liegen in lesbaren Ordnern (Korrespondent/Jahr/Typ/Datum Titel), ihre Angaben (Titel, Datum, Korrespondent, Typ, Tags, Beträge) stehen in .matpaper.json daneben. Eine Bibliothek kann ein Ordner auf diesem Computer sein, eine Freigabe auf der NAS (mehrere Computer sehen dieselbe Bibliothek) oder ein MatPaper-Server. Scans werden auf diesem Computer gelesen; mit der MatCloud haben alle deine Computer dieselben Bibliotheken." />
+                       Text="{mat:T 'MatPaper Desktop ist MatPaper für Windows und macOS. Es verwaltet deine Dokumente ohne Datenbank, die nur ein Computer lesen kann: Die Dateien liegen in lesbaren Ordnern (Korrespondent/Jahr/Typ/Datum Titel), ihre Angaben (Titel, Datum, Korrespondent, Typ, Tags, Beträge) stehen in .matpaper.json daneben. Eine Bibliothek kann ein Ordner auf diesem Computer sein, eine Freigabe auf der NAS (mehrere Computer sehen dieselbe Bibliothek) oder ein MatPaper-Server. Scans werden auf diesem Computer gelesen; mit der MatCloud haben alle deine Computer dieselben Bibliotheken.', 'MatPaper Desktop is MatPaper for Windows and macOS. It manages your documents without a database only one computer can read: the files are in readable folders (correspondent/year/type/date title), their details (title, date, correspondent, type, tags, amounts) are in .matpaper.json next to them. A library can be a folder on this computer, a share on the NAS (several computers see the same library) or a MatPaper server. Scans are read on this computer; with MatCloud, all your computers have the same libraries.'}" />
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
-              <TextBlock Text="Kanal" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
+              <TextBlock Text="{mat:T 'Kanal', 'Channel'}" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
               <TextBlock Grid.Column="1" x:Name="ChannelText" Margin="0,3" />
               <TextBlock Grid.Row="3" Text="Build" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
               <TextBlock Grid.Row="3" Grid.Column="1" x:Name="BuildText" Margin="0,3" />
               <TextBlock Grid.Row="1" Text="System" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
               <TextBlock Grid.Row="1" Grid.Column="1" x:Name="SystemText" Margin="0,3" TextWrapping="Wrap" />
-              <TextBlock Grid.Row="2" Text="Daten" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
+              <TextBlock Grid.Row="2" Text="{mat:T 'Daten', 'Data'}" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
               <SelectableTextBlock Grid.Row="2" Grid.Column="1" x:Name="DataText" Margin="0,3" TextWrapping="Wrap" />
             </Grid>
-            <TextBlock Text="© Matthias Schmoldt. Gestaltung und Symbole: MatDesign (Symbole: Lucide, ISC-Lizenz). Avalonia, SkiaSharp, Microsoft.Data.Sqlite und .NET (MIT), PdfPig (Apache 2.0), PDFium (BSD, Google), SQLite (gemeinfrei). Texterkennung: Windows bzw. Tesseract (Apache 2.0), wenn installiert." TextWrapping="Wrap" Theme="{StaticResource MatText.Faint}" />
+            <TextBlock Text="{mat:T '© Matthias Schmoldt. Gestaltung und Symbole: MatDesign (Symbole: Lucide, ISC-Lizenz). Avalonia, SkiaSharp, Microsoft.Data.Sqlite und .NET (MIT), PdfPig (Apache 2.0), PDFium (BSD, Google), SQLite (gemeinfrei). Texterkennung: Windows bzw. Tesseract (Apache 2.0), wenn installiert.', '© Matthias Schmoldt. Design and icons: MatDesign (icons: Lucide, ISC license). Avalonia, SkiaSharp, Microsoft.Data.Sqlite and .NET (MIT), PdfPig (Apache 2.0), PDFium (BSD, Google), SQLite (public domain). Text recognition: Windows or Tesseract (Apache 2.0), if installed.'}" TextWrapping="Wrap" Theme="{StaticResource MatText.Faint}" />
           </StackPanel>
         </Border>
         <controls:ActionBar>
           <Button Click="OnGitHubClick">
-            <controls:IconLabel Icon="external" Text="Projekt auf GitHub" />
+            <controls:IconLabel Icon="external" Text="{mat:T 'Projekt auf GitHub', 'Project on GitHub'}" />
           </Button>
           <Button Click="OnBackClick">
-            <controls:IconLabel Icon="back" Text="Zurück" />
+            <controls:IconLabel Icon="back" Text="{mat:T 'Zurück', 'Back'}" />
           </Button>
         </controls:ActionBar>
       </StackPanel>

@@ -28,7 +28,7 @@ internal static class FilePicker
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType("Dokumente") { Patterns = DocumentFormats.Patterns.ToList() },
+                new FilePickerFileType(T("Dokumente", "Documents")) { Patterns = DocumentFormats.Patterns.ToList() },
                 new FilePickerFileType("PDF") { Patterns = ["*.pdf"] },
             ],
         });

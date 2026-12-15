@@ -108,8 +108,8 @@ public partial class App : Application
     {
         if (await Task.Run(() => CloudSyncService.ConnectFromLauncherAsync()) is { } account)
         {
-            Ui.Post(() => _trayIcon?.ShowNotification("Mit der MatCloud verbunden",
-                $"MatPaper gleicht deine Bibliotheken und Vorgaben jetzt mit der MatCloud ab (Konto {account}, angemeldet von MatLauncher)."));
+            Ui.Post(() => _trayIcon?.ShowNotification(T("Mit der MatCloud verbunden", "Connected to MatCloud"),
+                F("MatPaper gleicht deine Bibliotheken und Vorgaben jetzt mit der MatCloud ab (Konto {0}, angemeldet von MatLauncher).", "MatPaper now syncs your libraries and defaults with MatCloud (account {0}, signed in by MatLauncher).", account)));
         }
     }
 
@@ -166,7 +166,7 @@ public partial class App : Application
             _trayIcon?.SetUpdateAvailable(result.IsUpdateAvailable);
             if (result is { IsUpdateAvailable: true, Manifest: { } manifest } && !SettingsService.Get().InstallUpdatesAutomatically)
             {
-                _trayIcon?.ShowNotification("Update verfügbar", $"{AppInfo.DisplayName} {manifest.Version} kann installiert werden (Einstellungen › Updates).");
+                _trayIcon?.ShowNotification(T("Update verfügbar", "Update available"), F("{0} {1} kann installiert werden (Einstellungen › Updates).", "{0} {1} can be installed (Settings › Updates).", AppInfo.DisplayName, manifest.Version));
             }
         };
         UpdateCoordinator.Start();
@@ -176,7 +176,7 @@ public partial class App : Application
         {
             if (status.State == LibraryState.Offline && _mainWindow is not { IsVisible: true, IsActive: true })
             {
-                Ui.Post(() => _trayIcon?.ShowNotification("Bibliothek nicht erreichbar", status.Message, isWarning: true));
+                Ui.Post(() => _trayIcon?.ShowNotification(T("Bibliothek nicht erreichbar", "Library not reachable"), status.Message, isWarning: true));
             }
         };
 
@@ -449,6 +449,6 @@ public partial class App : Application
             return;
         }
 
-        _trayIcon?.ShowNotification("Unerwarteter Fehler", $"{e.Exception.Message} – Details im Protokoll ({AppPaths.LogDirectory}).", isWarning: true);
+        _trayIcon?.ShowNotification(T("Unerwarteter Fehler", "Unexpected error"), F("{0} – Details im Protokoll ({1}).", "{0} – details in the log ({1}).", e.Exception.Message, AppPaths.LogDirectory), isWarning: true);
     }
 }

@@ -13,7 +13,7 @@ contents `blocklist.json`) –
 in **MatPaper** (its `/api/v1`; the computer signs in **in the browser** – `device/start` gives a code, the person allows it on MatPaper's page
 `/Account/Apps/Link`, `device/poll` gives the computer its own key `mp_…`, listed in MatPaper under Konto → Verbundene Apps). New documents wait in `Eingang/` (the inbox) until someone takes them over.
 **MatCloud** (sibling repository `../MatCloud`, app id `paper`, contract 1.30.0) keeps the libraries the same on every
-device (never passwords or API keys), sends a document **by mail** – through MatPaper for a MatPaper library (`GET mail`, `POST documents/{id}/mail`, feature `mail`), else the cloud, else in the mail program – and keeps **backups** of a folder or NAS library. UI language German; code, comments and identifiers English.
+device (never passwords or API keys), sends a document **by mail** – through MatPaper for a MatPaper library (`GET mail`, `POST documents/{id}/mail`, feature `mail`), else the cloud, else in the mail program – and keeps **backups** of a folder or NAS library. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English.
 
 Stack: **.NET 10**, C#. Desktop: **Avalonia 11.3** with **MatDesktop** (the desktop toolkit of MatDesign), SQLite (Microsoft.Data.Sqlite, FTS5 for
 the full-text search), **PdfPig** (text layer, the sample PDFs), **PDFium** (bblanchon.PDFium.Win32/macOS, P/Invoke in `PdfRenderer`: pages and
@@ -56,14 +56,15 @@ thumbnails), **SkiaSharp 2.88** (images, PNG), text recognition: `Windows.Media.
   Tests never touch real data, the Keychain, the registry or LaunchAgents (`TestData`); the text recognition is off in tests
   (`TextRecognition.IsDisabledForTests`). `SampleDocuments` (Core) writes 15 made-up letters (12 filed, 3 in the inbox), a catalog with colours and two
   saved searches: tests, self test and snapshots use it (`SampleDocuments.CreateTasks`: three sample tasks with runs for the snapshots).
-- **Snapshots:** `dotnet run --project src/MatPaper -- --snapshot docs/images` draws every window headless (light, dark) from the sample library
+- **Snapshots:** `dotnet run --project src/MatPaper -- --snapshot docs/images [--language en]` draws every window headless (light, dark) from the sample library
   "Familienablage" (+ a NAS and a MatPaper library that stay closed) with pinned clock 05.12.2026 14:32, version 1.0.0, computer ANNA-PC. A new page:
   add it to `Snapshot.cs` (`ThemedPictures`).
 - `MatPaper.exe --self-test <report>` checks the published (trimmed) program (JSON, SQLite/FTS5, sidecars, PdfPig, PDFium, Skia, text and
   suggestions, token store, shortcuts, every window); CI runs it after every Windows publish.
+- **Texts: German and English.** Every text a person reads is a pair, German first: `T("Speichern", "Save")` / `F("{0} Dokumente", "{0} documents", n)` in `src/MatPaper` (global static using of `MatDesktop.MatLanguage`; `MatLanguage.T` in a generic class with a type parameter `T`), the same in `src/MatPaper.Core` (`CoreLanguage`), `{mat:T Speichern, Save}` in AXAML. `App.ApplyLanguage` (in `App.Initialize`, from `AppSettings.Language`; `App.LanguageForTests` first) sets the cultures of the process; `Program.Main` starts with `MatRestart.WaitForPrevious`. Data stays as it is: the folders and files of a library (the template's `Unsortiert`, `Ohne Typ`, `Ohne Titel`, `Eingang/`, `Importiert`), sidecars, journal lines, the catalog's names (also the default types), `dokumente.csv`, the sample documents. `MatPaperTaskClient` asks MatPaper in the program's language (Accept-Language). The date fields (`DateBox`) take TT.MM.JJJJ in both languages. Never change the German text of a pair without the tests (they read German: `GermanTexts` pins it in both test projects; `MATPAPER_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner – run the tests once with it before a push); `LanguageTests` opens every page and form in English and fails for a German word. Snapshots: `--language en` draws them in English (German without it); the self test runs in German.
 - **The MatCloud contract** (`src/MatPaper.Core/MatCloud/`) is a COPY: never edit it here. Change it in MatCloud and copy it again with
   `node ../MatCloud/tools/contract-copy.js src/MatPaper.Core`. Sync collection: `libraries`.
-- **MatDesktop** (`src/MatPaper/MatDesktop/`) is a COPY from MatDesign (0.5.1): never edit it here (the sidebar is our own `Controls/DocumentSidebar` built
+- **MatDesktop** (`src/MatPaper/MatDesktop/`) is a COPY from MatDesign (0.6.1): never edit it here (the sidebar is our own `Controls/DocumentSidebar` built
   from `MatNavItem`s with numbers and colour dots laid over them).
   The macOS menu of the program is MatDesktop's (`DisableDefaultApplicationMenuItems = true` in the MacOSPlatformOptions of `Program.BuildAvaloniaApp` – not `UseMatAppMenu()`: Avalonia keeps only the last options of a type –, `MatAppMenu.Install` in `App.Initialize`):
   "Über MatPaper" opens the About page, "Einstellungen …" (⌘,) the settings page – both bring the main window to the front first –, "MatPaper beenden" (⌘Q) the end of the tray's "Beenden".

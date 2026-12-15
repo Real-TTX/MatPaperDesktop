@@ -22,7 +22,7 @@ internal sealed class MatPaperTasksSection : Panel
     private readonly TasksPage _page;
     private readonly StackPanel _note = new() { Spacing = 12, MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
     private readonly TextBlock _noteText = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly Button _openWeb = Ui.Button("external", "In MatPaper öffnen");
+    private readonly Button _openWeb = Ui.Button("external", T("In MatPaper öffnen", "Open in MatPaper"));
     private readonly TabControl _tabs = new();
     private readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _loading;
@@ -35,10 +35,10 @@ internal sealed class MatPaperTasksSection : Panel
         Exports = new MatPaperExportsView(page);
         Runs = new MatPaperRunsView(page);
         Connections = new MatPaperConnectionsView(page);
-        _tabs.Items.Add(new TabItem { Header = "Import-Regeln", Content = Rules });
-        _tabs.Items.Add(new TabItem { Header = "Export-Aufgaben", Content = Exports });
-        _tabs.Items.Add(new TabItem { Header = "Verlauf", Content = Runs });
-        _tabs.Items.Add(new TabItem { Header = "Verbindungen", Content = Connections });
+        _tabs.Items.Add(new TabItem { Header = T("Import-Regeln", "Import rules"), Content = Rules });
+        _tabs.Items.Add(new TabItem { Header = T("Export-Aufgaben", "Export tasks"), Content = Exports });
+        _tabs.Items.Add(new TabItem { Header = T("Verlauf", "History"), Content = Runs });
+        _tabs.Items.Add(new TabItem { Header = T("Verbindungen", "Connections"), Content = Connections });
         _tabs.IsVisible = false;
         _noteText.Themed("MatText.Muted");
         _openWeb.Click += (_, _) =>
@@ -89,7 +89,7 @@ internal sealed class MatPaperTasksSection : Panel
         {
             if (!quiet)
             {
-                _noteText.Text = "Frage den MatPaper-Server …";
+                _noteText.Text = T("Frage den MatPaper-Server …", "Asking the MatPaper server …");
             }
 
             var access = await MatPaperTaskService.GetAccessAsync(refresh: !quiet);
@@ -99,8 +99,8 @@ internal sealed class MatPaperTasksSection : Panel
             if (!access.CanManage)
             {
                 _noteText.Text = access.IsAdmin
-                    ? "Dieser MatPaper-Server kennt die Aufgaben über die API noch nicht – er braucht ein Update. Bis dahin richtest du Import und Export dort im Browser ein."
-                    : MatPaperTaskService.NoAdminMessage + $" Die Anmeldung dieses Computers gehört {(access.AccountName.Length > 0 ? access.AccountName : "einem Konto")}, das kein Administrator ist.";
+                    ? T("Dieser MatPaper-Server kennt die Aufgaben über die API noch nicht – er braucht ein Update. Bis dahin richtest du Import und Export dort im Browser ein.", "This MatPaper server doesn’t offer the tasks through its API yet – it needs an update. Until then, set up import and export there in the browser.")
+                    : MatPaperTaskService.NoAdminMessage + F(" Die Anmeldung dieses Computers gehört {0}, das kein Administrator ist.", " This computer is signed in as {0}, which is not an administrator.", access.AccountName.Length > 0 ? access.AccountName : T("einem Konto", "an account"));
                 return;
             }
 
@@ -229,30 +229,30 @@ internal sealed record MatPaperImportRow(MatPaperImportGroup? Group, MatPaperImp
 /// <summary>Import-Regeln: the groups with their rules in running order, then the single rules.</summary>
 internal sealed class MatPaperRulesView : MatPaperListView<MatPaperImportRow>
 {
-    private static readonly string[] Types = ["Alle Arten", "Ordner", "IMAP", "POP3", "Netzwerkfreigabe", "Gruppen"];
+    private static string[] Types => [T("Alle Arten", "All types"), T("Ordner", "Folder"), "IMAP", "POP3", T("Netzwerkfreigabe", "Network share"), T("Gruppen", "Groups")];
     private static readonly string[] TypeKeys = ["", "filesystem", "imap", "pop3", "smb", "group"];
-    private readonly Button _run = Ui.Button("play", "Jetzt ausführen", "MatButton.Primary");
-    private readonly Button _newRule = Ui.Button("plus", "Neue Regel");
-    private readonly Button _newGroup = Ui.Button("layers", "Neue Gruppe");
-    private readonly Button _edit = Ui.Button("edit", "Bearbeiten");
-    private readonly Button _toggle = Ui.Button("power", "Ausschalten");
-    private readonly Button _reset = Ui.Button("restore", "Neu beginnen");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly Button _run = Ui.Button("play", T("Jetzt ausführen", "Run now"), "MatButton.Primary");
+    private readonly Button _newRule = Ui.Button("plus", T("Neue Regel", "New rule"));
+    private readonly Button _newGroup = Ui.Button("layers", T("Neue Gruppe", "New group"));
+    private readonly Button _edit = Ui.Button("edit", T("Bearbeiten", "Edit"));
+    private readonly Button _toggle = Ui.Button("power", T("Ausschalten", "Disable"));
+    private readonly Button _reset = Ui.Button("restore", T("Neu beginnen", "Start over"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
 
     public MatPaperRulesView(TasksPage page)
-        : base(page, "Regeln suchen", "Import-Regeln", (row, search) => EntryList<MatPaperImportRow>.Has(row.Name, search), row => row.Key)
+        : base(page, T("Regeln suchen", "Search rules"), T("Import-Regeln", "Import rules"), (row, search) => EntryList<MatPaperImportRow>.Has(row.Name, search), row => row.Key)
     {
-        var type = List.Toolbar.AddChoice("Art", Types, 170);
-        var state = List.Toolbar.AddChoice("Zustand", ["Alle", "Eingeschaltet", "Ausgeschaltet", "Läuft oder wartet"], 170);
+        var type = List.Toolbar.AddChoice(T("Art", "Type"), Types, 170);
+        var state = List.Toolbar.AddChoice(T("Zustand", "Status"), [T("Alle", "All"), T("Eingeschaltet", "Enabled"), T("Ausgeschaltet", "Disabled"), T("Läuft oder wartet", "Running or waiting")], 170);
         List.Arrange = rows => rows.Where(row =>
             (type.SelectedIndex == 0 || (TypeKeys[type.SelectedIndex] == "group" ? row.Group is not null : row.Rule?.Type == TypeKeys[type.SelectedIndex])) &&
             state.SelectedIndex switch { 1 => row.Enabled, 2 => !row.Enabled, 3 => row.Busy, _ => true });
         List.Table
-            .AddColumn("Regel", "4*", NameCell)
-            .AddColumn("Zeitplan", "2*", row => DataTable<MatPaperImportRow>.TextCell(row.InGroup ? "Mit der Gruppe" : MatPaperTexts.Cron(row.Cron), "Mat.TextMuted"))
-            .AddColumn("Letzter Lauf", "190", row => MatPaperTexts.LastRunCell(row.Busy, row.LastRun))
-            .AddColumn("Nächster Lauf", "150", row => DataTable<MatPaperImportRow>.TextCell(MatPaperTexts.NextRun(row.Enabled, row.NextRun), "Mat.TextMuted"));
-        List.Table.EmptyText = "Noch keine Import-Regel. Eine Regel holt Dokumente aus einem Ordner des Servers, einem Postfach oder einer Netzwerkfreigabe.";
+            .AddColumn(T("Regel", "Rule"), "4*", NameCell)
+            .AddColumn(T("Zeitplan", "Schedule"), "2*", row => DataTable<MatPaperImportRow>.TextCell(row.InGroup ? T("Mit der Gruppe", "With the group") : MatPaperTexts.Cron(row.Cron), "Mat.TextMuted"))
+            .AddColumn(T("Letzter Lauf", "Last run"), "190", row => MatPaperTexts.LastRunCell(row.Busy, row.LastRun))
+            .AddColumn(T("Nächster Lauf", "Next run"), "150", row => DataTable<MatPaperImportRow>.TextCell(MatPaperTexts.NextRun(row.Enabled, row.NextRun), "Mat.TextMuted"));
+        List.Table.EmptyText = T("Noch keine Import-Regel. Eine Regel holt Dokumente aus einem Ordner des Servers, einem Postfach oder einer Netzwerkfreigabe.", "No import rules yet. A rule fetches documents from a server folder, a mailbox or a network share.");
         List.Table.ItemActivated += (_, row) => Edit(row);
         _run.Click += async (_, _) =>
         {
@@ -290,22 +290,22 @@ internal sealed class MatPaperRulesView : MatPaperListView<MatPaperImportRow>
                         await MatPaperTaskService.SetImportEnabledAsync(row.Rule!.Id, !row.Rule.Enabled);
                     }
 
-                    return row.Enabled ? $"„{row.Name}“ ist ausgeschaltet." : $"„{row.Name}“ ist eingeschaltet.";
+                    return row.Enabled ? F("„{0}“ ist ausgeschaltet.", "“{0}” is disabled.", row.Name) : F("„{0}“ ist eingeschaltet.", "“{0}” is enabled.", row.Name);
                 });
             }
         };
         _reset.Click += async (_, _) =>
         {
-            if (List.Table.SelectedItem is { } row && await ConfirmDialog.AskAsync(Ui.WindowOf(this), $"„{row.Name}“ neu beginnen?",
-                    "Die Regel vergisst, wo sie stehen geblieben ist, und kann Dokumente, die seither gelöscht wurden, noch einmal holen.", "Neu beginnen"))
+            if (List.Table.SelectedItem is { } row && await ConfirmDialog.AskAsync(Ui.WindowOf(this), F("„{0}“ neu beginnen?", "Start “{0}” over?", row.Name),
+                    T("Die Regel vergisst, wo sie stehen geblieben ist, und kann Dokumente, die seither gelöscht wurden, noch einmal holen.", "The rule forgets where it left off and may fetch documents again that were deleted since."), T("Neu beginnen", "Start over")))
             {
                 await ActAsync(() => row.Group is { } group ? MatPaperTaskService.ResetGroupAsync(group.Id) : MatPaperTaskService.ResetImportAsync(row.Rule!.Id));
             }
         };
         _delete.Click += async (_, _) =>
         {
-            if (List.Table.SelectedItem is { } row && await ConfirmDialog.AskAsync(Ui.WindowOf(this), $"„{row.Name}“ löschen?",
-                    row.Group is not null ? "Die Gruppe geht; ihre Regeln bleiben als einzelne Regeln." : "Die Regel geht auf dem MatPaper-Server; die Dokumente, die sie geholt hat, bleiben.", "Löschen", isDestructive: true))
+            if (List.Table.SelectedItem is { } row && await ConfirmDialog.AskAsync(Ui.WindowOf(this), F("„{0}“ löschen?", "Delete “{0}”?", row.Name),
+                    row.Group is not null ? T("Die Gruppe geht; ihre Regeln bleiben als einzelne Regeln.", "The group is removed; its rules stay as single rules.") : T("Die Regel geht auf dem MatPaper-Server; die Dokumente, die sie geholt hat, bleiben.", "The rule is removed from the MatPaper server; the documents it fetched stay."), T("Löschen", "Delete"), isDestructive: true))
             {
                 await ActAsync(async () =>
                 {
@@ -318,7 +318,7 @@ internal sealed class MatPaperRulesView : MatPaperListView<MatPaperImportRow>
                         await MatPaperTaskService.DeleteImportAsync(row.Rule!.Id);
                     }
 
-                    return $"„{row.Name}“ ist gelöscht.";
+                    return F("„{0}“ ist gelöscht.", "“{0}” is deleted.", row.Name);
                 });
             }
         };
@@ -353,9 +353,9 @@ internal sealed class MatPaperRulesView : MatPaperListView<MatPaperImportRow>
     protected override void UpdateActions()
     {
         var chosen = List.Table.SelectedItem;
-        _run.Content = new IconLabel { Icon = chosen?.Busy == true ? "stop" : "play", Text = chosen?.Busy == true ? "Abbrechen" : "Jetzt ausführen" };
+        _run.Content = new IconLabel { Icon = chosen?.Busy == true ? "stop" : "play", Text = chosen?.Busy == true ? T("Abbrechen", "Cancel") : T("Jetzt ausführen", "Run now") };
         _run.IsEnabled = _edit.IsEnabled = _toggle.IsEnabled = _reset.IsEnabled = _delete.IsEnabled = chosen is not null;
-        _toggle.Content = new IconLabel { Icon = "power", Text = chosen is { Enabled: false } ? "Einschalten" : "Ausschalten" };
+        _toggle.Content = new IconLabel { Icon = "power", Text = chosen is { Enabled: false } ? T("Einschalten", "Enable") : T("Ausschalten", "Disable") };
         _reset.IsEnabled = chosen is not null && !chosen.Busy;
     }
 
@@ -375,16 +375,16 @@ internal sealed class MatPaperRulesView : MatPaperListView<MatPaperImportRow>
     {
         var tile = Ui.IconTile(row.Group is not null ? "layers" : MatPaperTexts.RuleIcon(row.Rule!.Type), 34, 17);
         tile.Margin = new Thickness(row.InGroup ? 28 : 0, 0, 12, 0);
-        var name = new TextBlock { Text = row.Name + (row.Enabled ? "" : " (aus)"), FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new TextBlock { Text = row.Name + (row.Enabled ? "" : T(" (aus)", " (off)")), FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
         if (!row.Enabled)
         {
             name.Use(TextBlock.ForegroundProperty, "Mat.TextMuted");
         }
 
         var line = row.Group is { } group
-            ? $"Gruppe · {(group.Rules.Count == 1 ? "1 Regel" : $"{group.Rules.Count} Regeln")}" +
-              (group.Source is { } source ? $" · gemeinsame Quelle: {MatPaperTexts.RuleType(source.Type)}{(source.Connection is { } connection ? " " + connection.Name : "")}{(source.Path is { Length: > 0 } path ? " " + path : "")}" : "")
-            : $"{MatPaperTexts.RuleType(row.Rule!.Type)}{(row.Rule.Group is { } inGroup ? $" · {row.Rule.Priority + 1}. in „{inGroup.Name}“" : "")}";
+            ? F("Gruppe · {0}", "Group · {0}", group.Rules.Count == 1 ? T("1 Regel", "1 rule") : F("{0} Regeln", "{0} rules", group.Rules.Count)) +
+              (group.Source is { } source ? F(" · gemeinsame Quelle: {0}{1}{2}", " · shared source: {0}{1}{2}", MatPaperTexts.RuleType(source.Type), source.Connection is { } connection ? " " + connection.Name : "", source.Path is { Length: > 0 } path ? " " + path : "") : "")
+            : MatPaperTexts.RuleType(row.Rule!.Type) + (row.Rule.Group is { } inGroup ? F(" · {0}. in „{1}“", " · #{0} in “{1}”", row.Rule.Priority + 1, inGroup.Name) : "");
         var detail = new TextBlock { Text = line, FontSize = MatTokens.Type.FsXs, TextTrimming = TextTrimming.CharacterEllipsis }.Themed("MatText.Muted");
         return new DockPanel { Children = { Ui.Docked(tile, Dock.Left), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, detail } } } };
     }
@@ -393,27 +393,27 @@ internal sealed class MatPaperRulesView : MatPaperListView<MatPaperImportRow>
 /// <summary>Export-Aufgaben: backups of MatPaper and exports into a storage location.</summary>
 internal sealed class MatPaperExportsView : MatPaperListView<MatPaperExportTask>
 {
-    private readonly Button _run = Ui.Button("play", "Jetzt ausführen", "MatButton.Primary");
-    private readonly Button _newBackup = Ui.Button("archive", "Neue Sicherung");
-    private readonly Button _newExport = Ui.Button("export", "Neuer Export");
-    private readonly Button _edit = Ui.Button("edit", "Bearbeiten");
-    private readonly Button _toggle = Ui.Button("power", "Ausschalten");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly Button _run = Ui.Button("play", T("Jetzt ausführen", "Run now"), "MatButton.Primary");
+    private readonly Button _newBackup = Ui.Button("archive", T("Neue Sicherung", "New backup"));
+    private readonly Button _newExport = Ui.Button("export", T("Neuer Export", "New export"));
+    private readonly Button _edit = Ui.Button("edit", T("Bearbeiten", "Edit"));
+    private readonly Button _toggle = Ui.Button("power", T("Ausschalten", "Disable"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
 
     public MatPaperExportsView(TasksPage page)
-        : base(page, "Aufgaben suchen", "Export-Aufgaben", (task, search) => EntryList<MatPaperExportTask>.Has(task.Name, search), task => task.Id)
+        : base(page, T("Aufgaben suchen", "Search tasks"), T("Export-Aufgaben", "Export tasks"), (task, search) => EntryList<MatPaperExportTask>.Has(task.Name, search), task => task.Id)
     {
-        var type = List.Toolbar.AddChoice("Art", ["Alle Arten", "Sicherungen", "Exporte"], 170);
-        var state = List.Toolbar.AddChoice("Zustand", ["Alle", "Eingeschaltet", "Ausgeschaltet"], 160);
+        var type = List.Toolbar.AddChoice(T("Art", "Type"), [T("Alle Arten", "All types"), T("Sicherungen", "Backups"), T("Exporte", "Exports")], 170);
+        var state = List.Toolbar.AddChoice(T("Zustand", "Status"), [T("Alle", "All"), T("Eingeschaltet", "Enabled"), T("Ausgeschaltet", "Disabled")], 160);
         List.Arrange = tasks => tasks.Where(task =>
             (type.SelectedIndex == 0 || (type.SelectedIndex == 1) == (task.Type == "backup")) &&
             state.SelectedIndex switch { 1 => task.Enabled, 2 => !task.Enabled, _ => true });
         List.Table
-            .AddColumn("Aufgabe", "4*", NameCell)
-            .AddColumn("Zeitplan", "2*", task => DataTable<MatPaperExportTask>.TextCell(MatPaperTexts.Cron(task.Cron), "Mat.TextMuted"))
-            .AddColumn("Letzter Lauf", "190", task => MatPaperTexts.LastRunCell(task.Busy, task.LastRun))
-            .AddColumn("Nächster Lauf", "150", task => DataTable<MatPaperExportTask>.TextCell(MatPaperTexts.NextRun(task.Enabled, task.NextRun), "Mat.TextMuted"));
-        List.Table.EmptyText = "Noch keine Export-Aufgabe. Eine Sicherung schreibt der MatPaper-Server in einen seiner Ordner, ein Export kopiert Dokumente in einen Speicherort.";
+            .AddColumn(T("Aufgabe", "Task"), "4*", NameCell)
+            .AddColumn(T("Zeitplan", "Schedule"), "2*", task => DataTable<MatPaperExportTask>.TextCell(MatPaperTexts.Cron(task.Cron), "Mat.TextMuted"))
+            .AddColumn(T("Letzter Lauf", "Last run"), "190", task => MatPaperTexts.LastRunCell(task.Busy, task.LastRun))
+            .AddColumn(T("Nächster Lauf", "Next run"), "150", task => DataTable<MatPaperExportTask>.TextCell(MatPaperTexts.NextRun(task.Enabled, task.NextRun), "Mat.TextMuted"));
+        List.Table.EmptyText = T("Noch keine Export-Aufgabe. Eine Sicherung schreibt der MatPaper-Server in einen seiner Ordner, ein Export kopiert Dokumente in einen Speicherort.", "No export tasks yet. The MatPaper server writes a backup into one of its folders; an export copies documents into a storage location.");
         List.Table.ItemActivated += (_, task) => Ui.MainOf(this)?.ShowMatPaperExportForm(task.Id, task.Type);
         _run.Click += async (_, _) =>
         {
@@ -438,19 +438,19 @@ internal sealed class MatPaperExportsView : MatPaperListView<MatPaperExportTask>
                 await ActAsync(async () =>
                 {
                     await MatPaperTaskService.SetExportEnabledAsync(task.Id, !task.Enabled);
-                    return task.Enabled ? $"„{task.Name}“ ist ausgeschaltet." : $"„{task.Name}“ ist eingeschaltet.";
+                    return task.Enabled ? F("„{0}“ ist ausgeschaltet.", "“{0}” is disabled.", task.Name) : F("„{0}“ ist eingeschaltet.", "“{0}” is enabled.", task.Name);
                 });
             }
         };
         _delete.Click += async (_, _) =>
         {
-            if (List.Table.SelectedItem is { } task && await ConfirmDialog.AskAsync(Ui.WindowOf(this), $"„{task.Name}“ löschen?",
-                    "Die Aufgabe geht auf dem MatPaper-Server; was sie schon geschrieben hat, bleibt.", "Löschen", isDestructive: true))
+            if (List.Table.SelectedItem is { } task && await ConfirmDialog.AskAsync(Ui.WindowOf(this), F("„{0}“ löschen?", "Delete “{0}”?", task.Name),
+                    T("Die Aufgabe geht auf dem MatPaper-Server; was sie schon geschrieben hat, bleibt.", "The task is removed from the MatPaper server; what it has already written stays."), T("Löschen", "Delete"), isDestructive: true))
             {
                 await ActAsync(async () =>
                 {
                     await MatPaperTaskService.DeleteExportAsync(task.Id);
-                    return $"„{task.Name}“ ist gelöscht.";
+                    return F("„{0}“ ist gelöscht.", "“{0}” is deleted.", task.Name);
                 });
             }
         };
@@ -467,17 +467,17 @@ internal sealed class MatPaperExportsView : MatPaperListView<MatPaperExportTask>
     protected override void UpdateActions()
     {
         var chosen = List.Table.SelectedItem;
-        _run.Content = new IconLabel { Icon = chosen?.Busy == true ? "stop" : "play", Text = chosen?.Busy == true ? "Abbrechen" : "Jetzt ausführen" };
+        _run.Content = new IconLabel { Icon = chosen?.Busy == true ? "stop" : "play", Text = chosen?.Busy == true ? T("Abbrechen", "Cancel") : T("Jetzt ausführen", "Run now") };
         _run.IsEnabled = _edit.IsEnabled = _toggle.IsEnabled = _delete.IsEnabled = chosen is not null;
-        _toggle.Content = new IconLabel { Icon = "power", Text = chosen is { Enabled: false } ? "Einschalten" : "Ausschalten" };
+        _toggle.Content = new IconLabel { Icon = "power", Text = chosen is { Enabled: false } ? T("Einschalten", "Enable") : T("Ausschalten", "Disable") };
     }
 
     private static Control NameCell(MatPaperExportTask task)
     {
         var tile = Ui.IconTile(task.Type == "backup" ? "archive" : "export", 34, 17);
         tile.Margin = new Thickness(0, 0, 12, 0);
-        var name = new TextBlock { Text = task.Name + (task.Enabled ? "" : " (aus)"), FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
-        var line = new TextBlock { Text = task.Type == "backup" ? "Sicherung des MatPaper-Servers" : "Export in einen Speicherort", FontSize = MatTokens.Type.FsXs }.Themed("MatText.Muted");
+        var name = new TextBlock { Text = task.Name + (task.Enabled ? "" : T(" (aus)", " (off)")), FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
+        var line = new TextBlock { Text = task.Type == "backup" ? T("Sicherung des MatPaper-Servers", "Backup of the MatPaper server") : T("Export in einen Speicherort", "Export into a storage location"), FontSize = MatTokens.Type.FsXs }.Themed("MatText.Muted");
         return new DockPanel { Children = { Ui.Docked(tile, Dock.Left), new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, line } } } };
     }
 }
@@ -487,31 +487,31 @@ internal sealed class MatPaperRunsView : MatPaperListView<MatPaperTaskRun>
 {
     private static readonly string[] KindKeys = ["", "import", "importgroup", "export", "scan", "align"];
     private static readonly string[] StateKeys = ["", "running", "success", "failed", "cancelled"];
-    private readonly Button _cancel = Ui.Button("stop", "Abbrechen");
-    private readonly Button _refresh = Ui.Button("refresh", "Aktualisieren", "MatButton.Primary");
+    private readonly Button _cancel = Ui.Button("stop", T("Abbrechen", "Cancel"));
+    private readonly Button _refresh = Ui.Button("refresh", T("Aktualisieren", "Refresh"), "MatButton.Primary");
     private readonly SelectableTextBlock _log = new() { TextWrapping = TextWrapping.Wrap, FontSize = MatTokens.Type.FsSm };
     private readonly TextBlock _logTitle = new() { FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 14, 0, 8) };
     private long? _logOf;
 
     public MatPaperRunsView(TasksPage page)
-        : base(page, "Aufgabe suchen", "Verlauf", (run, search) => EntryList<MatPaperTaskRun>.Has(run.TaskName, search), run => run.Id)
+        : base(page, T("Aufgabe suchen", "Search tasks"), T("Verlauf", "History"), (run, search) => EntryList<MatPaperTaskRun>.Has(run.TaskName, search), run => run.Id)
     {
-        var kind = List.Toolbar.AddChoice("Art", ["Alle Arten", "Import-Regeln", "Gruppen", "Exporte", "Speicherorte durchsuchen", "Ausrichten"], 200);
-        var state = List.Toolbar.AddChoice("Zustand", ["Alle", "Läuft", "Erfolgreich", "Fehler", "Abgebrochen"], 160);
+        var kind = List.Toolbar.AddChoice(T("Art", "Type"), [T("Alle Arten", "All types"), T("Import-Regeln", "Import rules"), T("Gruppen", "Groups"), T("Exporte", "Exports"), T("Speicherorte durchsuchen", "Scan storage locations"), T("Ausrichten", "Align")], 200);
+        var state = List.Toolbar.AddChoice(T("Zustand", "Status"), [T("Alle", "All"), T("Läuft", "Running"), T("Erfolgreich", "Successful"), T("Fehler", "Failed"), T("Abgebrochen", "Cancelled")], 160);
         List.Arrange = runs => runs.Where(run => (kind.SelectedIndex == 0 || run.Kind == KindKeys[kind.SelectedIndex]) && (state.SelectedIndex == 0 || run.State == StateKeys[state.SelectedIndex]));
         List.Table
-            .AddColumn("Gestartet", "150", run => DataTable<MatPaperTaskRun>.TextCell(Formats.When(run.StartedAt)))
-            .AddColumn("Aufgabe", "3*", run =>
+            .AddColumn(T("Gestartet", "Started"), "150", run => DataTable<MatPaperTaskRun>.TextCell(Formats.When(run.StartedAt)))
+            .AddColumn(T("Aufgabe", "Task"), "3*", run =>
             {
                 var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 text.Children.Add(new TextBlock { Text = run.TaskName, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
                 text.Children.Add(new TextBlock { Text = MatPaperTexts.RunKind(run.Kind), FontSize = MatTokens.Type.FsXs }.Themed("MatText.Muted"));
                 return text;
             })
-            .AddColumn("Zustand", "150", run => MatPaperTexts.StatePill(run.State, MatPaperTexts.StateName(run.State)))
-            .AddColumn("Dauer", "100", run => DataTable<MatPaperTaskRun>.TextCell(run.DurationSeconds is { } seconds ? Formats.Duration(TimeSpan.FromSeconds(seconds)) : "–", "Mat.TextMuted"))
-            .AddColumn("Dokumente", "100", run => DataTable<MatPaperTaskRun>.TextCell(Formats.Count(run.ItemsProcessed)), alignRight: true);
-        List.Table.EmptyText = "Noch kein Lauf.";
+            .AddColumn(T("Zustand", "Status"), "150", run => MatPaperTexts.StatePill(run.State, MatPaperTexts.StateName(run.State)))
+            .AddColumn(T("Dauer", "Duration"), "100", run => DataTable<MatPaperTaskRun>.TextCell(run.DurationSeconds is { } seconds ? Formats.Duration(TimeSpan.FromSeconds(seconds)) : "–", "Mat.TextMuted"))
+            .AddColumn(T("Dokumente", "Documents"), "100", run => DataTable<MatPaperTaskRun>.TextCell(Formats.Count(run.ItemsProcessed)), alignRight: true);
+        List.Table.EmptyText = T("Noch kein Lauf.", "No runs yet.");
         List.Table.SelectionChanged += async (_, _) => await ShowLogAsync();
         _cancel.Click += async (_, _) =>
         {
@@ -522,7 +522,7 @@ internal sealed class MatPaperRunsView : MatPaperListView<MatPaperTaskRun>
         };
         _refresh.Click += async (_, _) => await ReloadAsync();
         _log.Use(TextBlock.FontFamilyProperty, "Mat.Mono");
-        AutomationProperties.SetName(_log, "Protokoll des Laufs");
+        AutomationProperties.SetName(_log, T("Protokoll des Laufs", "Log of the run"));
         var logPart = new StackPanel { Children = { _logTitle, Ui.Card(new ScrollViewer { Content = _log, Height = 150 }, new Thickness(14, 12)) } };
         SetActions(new ActionBar { Children = { _refresh, _cancel } });
         SetBody(List.Table, logPart);
@@ -540,8 +540,8 @@ internal sealed class MatPaperRunsView : MatPaperListView<MatPaperTaskRun>
     {
         if (List.Table.SelectedItem is not { } run)
         {
-            _logTitle.Text = "Protokoll";
-            _log.Text = "Wähle einen Lauf.";
+            _logTitle.Text = T("Protokoll", "Log");
+            _log.Text = T("Wähle einen Lauf.", "Choose a run.");
             _logOf = null;
             return;
         }
@@ -552,13 +552,13 @@ internal sealed class MatPaperRunsView : MatPaperListView<MatPaperTaskRun>
         }
 
         _logOf = run.Id;
-        _logTitle.Text = $"Protokoll: {run.TaskName}, {Formats.When(run.StartedAt)}";
+        _logTitle.Text = F("Protokoll: {0}, {1}", "Log: {0}, {1}", run.TaskName, Formats.When(run.StartedAt));
         try
         {
             var full = await MatPaperTaskService.GetRunAsync(run.Id);
             if (_logOf == run.Id)
             {
-                _log.Text = string.IsNullOrWhiteSpace(full.Log) ? "(kein Protokoll)" : full.Log;
+                _log.Text = string.IsNullOrWhiteSpace(full.Log) ? T("(kein Protokoll)", "(no log)") : full.Log;
             }
         }
         catch (BusinessException exception)
@@ -572,22 +572,22 @@ internal sealed class MatPaperRunsView : MatPaperListView<MatPaperTaskRun>
 internal sealed class MatPaperConnectionsView : MatPaperListView<MatPaperConnection>
 {
     private static readonly string[] KindKeys = ["", "imap", "pop3", "smb", "googledrive", "onedrive"];
-    private readonly Button _add = Ui.Button("plus", "Neue Verbindung", "MatButton.Primary");
-    private readonly Button _edit = Ui.Button("edit", "Bearbeiten");
-    private readonly Button _connect = Ui.Button("globe", "Im Browser verbinden");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly Button _add = Ui.Button("plus", T("Neue Verbindung", "New connection"), "MatButton.Primary");
+    private readonly Button _edit = Ui.Button("edit", T("Bearbeiten", "Edit"));
+    private readonly Button _connect = Ui.Button("globe", T("Im Browser verbinden", "Connect in the browser"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
 
     public MatPaperConnectionsView(TasksPage page)
-        : base(page, "Verbindungen suchen", "Verbindungen",
+        : base(page, T("Verbindungen suchen", "Search connections"), T("Verbindungen", "Connections"),
             (connection, search) => EntryList<MatPaperConnection>.Has(connection.Name, search) || EntryList<MatPaperConnection>.Has(connection.Username, search), connection => connection.Id)
     {
-        var kind = List.Toolbar.AddChoice("Art", ["Alle Arten", "IMAP", "POP3", "Netzwerkfreigabe", "Google Drive", "OneDrive"], 180);
+        var kind = List.Toolbar.AddChoice(T("Art", "Type"), [T("Alle Arten", "All types"), "IMAP", "POP3", T("Netzwerkfreigabe", "Network share"), "Google Drive", "OneDrive"], 180);
         List.Arrange = connections => connections.Where(connection => kind.SelectedIndex == 0 || connection.Kind == KindKeys[kind.SelectedIndex]);
         List.Table
-            .AddColumn("Verbindung", "3*", NameCell)
-            .AddColumn("Konto", "3*", connection => DataTable<MatPaperConnection>.TextCell(MatPaperTexts.Account(connection), "Mat.TextMuted"))
-            .AddColumn("Anmeldung", "220", MatPaperTexts.SignInPill);
-        List.Table.EmptyText = "Noch keine Verbindung. Eine Verbindung merkt sich ein Postfach, eine Freigabe oder ein Cloud-Laufwerk für mehrere Regeln.";
+            .AddColumn(T("Verbindung", "Connection"), "3*", NameCell)
+            .AddColumn(T("Konto", "Account"), "3*", connection => DataTable<MatPaperConnection>.TextCell(MatPaperTexts.Account(connection), "Mat.TextMuted"))
+            .AddColumn(T("Anmeldung", "Sign-in"), "220", MatPaperTexts.SignInPill);
+        List.Table.EmptyText = T("Noch keine Verbindung. Eine Verbindung merkt sich ein Postfach, eine Freigabe oder ein Cloud-Laufwerk für mehrere Regeln.", "No connections yet. A connection remembers a mailbox, a share or a cloud drive for several rules.");
         List.Table.ItemActivated += (_, connection) => Ui.MainOf(this)?.ShowMatPaperConnectionForm(connection.Id, connection.Kind);
         _add.Click += (_, _) => Ui.MainOf(this)?.ShowMatPaperConnectionForm(null, "imap");
         _edit.Click += (_, _) =>
@@ -606,13 +606,13 @@ internal sealed class MatPaperConnectionsView : MatPaperListView<MatPaperConnect
         };
         _delete.Click += async (_, _) =>
         {
-            if (List.Table.SelectedItem is { } connection && await ConfirmDialog.AskAsync(Ui.WindowOf(this), $"„{connection.Name}“ löschen?",
-                    "Die Verbindung geht auf dem MatPaper-Server mit ihrem gespeicherten Passwort oder Zugang. Regeln, die sie nutzen, brauchen dann eine andere.", "Löschen", isDestructive: true))
+            if (List.Table.SelectedItem is { } connection && await ConfirmDialog.AskAsync(Ui.WindowOf(this), F("„{0}“ löschen?", "Delete “{0}”?", connection.Name),
+                    T("Die Verbindung geht auf dem MatPaper-Server mit ihrem gespeicherten Passwort oder Zugang. Regeln, die sie nutzen, brauchen dann eine andere.", "The connection is removed from the MatPaper server with its saved password or access. Rules that use it then need another one."), T("Löschen", "Delete"), isDestructive: true))
             {
                 await ActAsync(async () =>
                 {
                     await MatPaperTaskService.DeleteConnectionAsync(connection.Id);
-                    return $"„{connection.Name}“ ist gelöscht.";
+                    return F("„{0}“ ist gelöscht.", "“{0}” is deleted.", connection.Name);
                 });
             }
         };
@@ -647,10 +647,10 @@ internal static class MatPaperTexts
 {
     public static string RuleType(string type) => type switch
     {
-        "imap" => "IMAP-Postfach",
-        "pop3" => "POP3-Postfach",
-        "smb" => "Netzwerkfreigabe",
-        _ => "Ordner des Servers",
+        "imap" => T("IMAP-Postfach", "IMAP mailbox"),
+        "pop3" => T("POP3-Postfach", "POP3 mailbox"),
+        "smb" => T("Netzwerkfreigabe", "Network share"),
+        _ => T("Ordner des Servers", "Server folder"),
     };
 
     public static string RuleIcon(string type) => type switch
@@ -662,9 +662,9 @@ internal static class MatPaperTexts
 
     public static string ConnectionKind(string kind) => kind switch
     {
-        "imap" => "IMAP-Postfach",
-        "pop3" => "POP3-Postfach",
-        "smb" => "Netzwerkfreigabe (SMB)",
+        "imap" => T("IMAP-Postfach", "IMAP mailbox"),
+        "pop3" => T("POP3-Postfach", "POP3 mailbox"),
+        "smb" => T("Netzwerkfreigabe (SMB)", "Network share (SMB)"),
         "googledrive" => "Google Drive",
         "onedrive" => "OneDrive",
         _ => kind,
@@ -684,25 +684,25 @@ internal static class MatPaperTexts
     }
 
     public static Control SignInPill(MatPaperConnection connection) => connection.AuthMode == "oauth2"
-        ? connection.IsOAuthConnected ? new StatePill("Verbunden", "check-circle", Tone.Success) : new StatePill("Nicht verbunden", "alert", Tone.Warning)
-        : connection.HasPassword ? new StatePill("Passwort gespeichert", "key", Tone.Success) : new StatePill("Kein Passwort", "alert", Tone.Warning);
+        ? connection.IsOAuthConnected ? new StatePill(T("Verbunden", "Connected"), "check-circle", Tone.Success) : new StatePill(T("Nicht verbunden", "Not connected"), "alert", Tone.Warning)
+        : connection.HasPassword ? new StatePill(T("Passwort gespeichert", "Password saved"), "key", Tone.Success) : new StatePill(T("Kein Passwort", "No password"), "alert", Tone.Warning);
 
     public static string RunKind(string kind) => kind switch
     {
-        "import" => "Import-Regel",
-        "importgroup" => "Import-Gruppe",
-        "export" => "Export-Aufgabe",
-        "scan" => "Speicherort durchsuchen",
-        "align" => "Speicherort ausrichten",
+        "import" => T("Import-Regel", "Import rule"),
+        "importgroup" => T("Import-Gruppe", "Import group"),
+        "export" => T("Export-Aufgabe", "Export task"),
+        "scan" => T("Speicherort durchsuchen", "Scan storage location"),
+        "align" => T("Speicherort ausrichten", "Align storage location"),
         _ => kind,
     };
 
     public static string StateName(string state) => state switch
     {
-        "success" => "Erfolgreich",
-        "failed" => "Fehler",
-        "cancelled" => "Abgebrochen",
-        "running" => "Läuft",
+        "success" => T("Erfolgreich", "Successful"),
+        "failed" => T("Fehler", "Failed"),
+        "cancelled" => T("Abgebrochen", "Cancelled"),
+        "running" => T("Läuft", "Running"),
         _ => state,
     };
 
@@ -718,20 +718,20 @@ internal static class MatPaperTexts
     {
         if (busy)
         {
-            return new StatePill(run?.State == "running" ? "Läuft …" : "Wartet …", "refresh", Tone.Accent);
+            return new StatePill(run?.State == "running" ? T("Läuft …", "Running …") : T("Wartet …", "Waiting …"), "refresh", Tone.Accent);
         }
 
         if (run is null)
         {
-            return DataTable<object>.TextCell("Noch nie", "Mat.TextMuted");
+            return DataTable<object>.TextCell(T("Noch nie", "Never"), "Mat.TextMuted");
         }
 
         var pill = StatePill(run.State, Formats.When(run.StartedAt));
-        ToolTip.SetTip(pill, $"{StateName(run.State)} · {Formats.Count(run.ItemsProcessed)} Dokumente");
+        ToolTip.SetTip(pill, F("{0} · {1} Dokumente", "{0} · {1} documents", StateName(run.State), Formats.Count(run.ItemsProcessed)));
         return pill;
     }
 
     public static string Cron(string? cron) => MatPaperTaskService.DescribeCron(cron);
 
-    public static string NextRun(bool enabled, DateTimeOffset? next) => !enabled ? "Ausgeschaltet" : next is { } at ? Formats.When(at) : "Von Hand";
+    public static string NextRun(bool enabled, DateTimeOffset? next) => !enabled ? T("Ausgeschaltet", "Disabled") : next is { } at ? Formats.When(at) : T("Von Hand", "Manual");
 }

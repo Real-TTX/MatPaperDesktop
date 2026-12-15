@@ -228,13 +228,13 @@ internal sealed class MatPaperClient : IDisposable
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.Unauthorized)
         {
             // a MatPaper from before the sign-in in the browser
-            throw new StorageException(StorageErrorKind.Unknown, "Dieser MatPaper-Server kennt die Anmeldung im Browser noch nicht – er braucht ein Update.");
+            throw new StorageException(StorageErrorKind.Unknown, T("Dieser MatPaper-Server kennt die Anmeldung im Browser noch nicht – er braucht ein Update.", "This MatPaper server doesn’t support signing in in the browser yet – it needs an update."));
         }
 
         if (!response.IsSuccessStatusCode)
         {
             throw new StorageException(StorageErrorKind.Unknown,
-                await ReadRefusalAsync(response, cancellationToken) ?? $"Der MatPaper-Server hat die Anmeldung abgelehnt ({(int)response.StatusCode}).");
+                await ReadRefusalAsync(response, cancellationToken) ?? F("Der MatPaper-Server hat die Anmeldung abgelehnt ({0}).", "The MatPaper server refused the sign-in ({0}).", (int)response.StatusCode));
         }
 
         return await ReadAsync<MatPaperDeviceStart>(response, cancellationToken);
@@ -252,7 +252,7 @@ internal sealed class MatPaperClient : IDisposable
         if (!response.IsSuccessStatusCode)
         {
             throw new StorageException(StorageErrorKind.Authentication,
-                await ReadRefusalAsync(response, cancellationToken) ?? "Die Anmeldung wurde abgelehnt oder ist abgelaufen. Bitte noch einmal.");
+                await ReadRefusalAsync(response, cancellationToken) ?? T("Die Anmeldung wurde abgelehnt oder ist abgelaufen. Bitte noch einmal.", "The sign-in was refused or has expired. Please try again."));
         }
 
         var token = await ReadAsync<MatPaperDeviceToken>(response, cancellationToken);
@@ -500,11 +500,11 @@ internal sealed class MatPaperClient : IDisposable
         }
         catch (HttpRequestException ex)
         {
-            throw new StorageException(StorageErrorKind.Unreachable, $"Der MatPaper-Server ist nicht erreichbar ({_http.BaseAddress?.Host}).", ex);
+            throw new StorageException(StorageErrorKind.Unreachable, F("Der MatPaper-Server ist nicht erreichbar ({0}).", "The MatPaper server can’t be reached ({0}).", _http.BaseAddress?.Host), ex);
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new StorageException(StorageErrorKind.Unreachable, "Der MatPaper-Server antwortet nicht.", ex);
+            throw new StorageException(StorageErrorKind.Unreachable, T("Der MatPaper-Server antwortet nicht.", "The MatPaper server isn’t responding."), ex);
         }
     }
 
@@ -518,11 +518,11 @@ internal sealed class MatPaperClient : IDisposable
         }
         catch (HttpRequestException ex)
         {
-            throw new StorageException(StorageErrorKind.Unreachable, $"Der MatPaper-Server ist nicht erreichbar ({_http.BaseAddress?.Host}).", ex);
+            throw new StorageException(StorageErrorKind.Unreachable, F("Der MatPaper-Server ist nicht erreichbar ({0}).", "The MatPaper server can’t be reached ({0}).", _http.BaseAddress?.Host), ex);
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new StorageException(StorageErrorKind.Unreachable, "Der MatPaper-Server antwortet nicht.", ex);
+            throw new StorageException(StorageErrorKind.Unreachable, T("Der MatPaper-Server antwortet nicht.", "The MatPaper server isn’t responding."), ex);
         }
         finally
         {
@@ -539,10 +539,10 @@ internal sealed class MatPaperClient : IDisposable
         response.Dispose();
         var (kind, message) = status switch
         {
-            HttpStatusCode.Unauthorized => (StorageErrorKind.Authentication, "Der MatPaper-Server kennt die Anmeldung dieses Computers nicht (mehr) – melde ihn unter Bibliotheken neu an."),
-            HttpStatusCode.Forbidden => (StorageErrorKind.AccessDenied, refusal ?? "Die Anmeldung darf das nicht (nur lesen?)."),
-            HttpStatusCode.NotFound => (StorageErrorKind.Unknown, refusal ?? "Der MatPaper-Server kennt das Dokument nicht (mehr)."),
-            _ => (StorageErrorKind.Unknown, refusal ?? $"Der MatPaper-Server hat die Anfrage abgelehnt ({(int)status})."),
+            HttpStatusCode.Unauthorized => (StorageErrorKind.Authentication, T("Der MatPaper-Server kennt die Anmeldung dieses Computers nicht (mehr) – melde ihn unter Bibliotheken neu an.", "The MatPaper server doesn’t know this computer’s sign-in (anymore) – sign it in again under Libraries.")),
+            HttpStatusCode.Forbidden => (StorageErrorKind.AccessDenied, refusal ?? T("Die Anmeldung darf das nicht (nur lesen?).", "The sign-in isn’t allowed to do that (read only?).")),
+            HttpStatusCode.NotFound => (StorageErrorKind.Unknown, refusal ?? T("Der MatPaper-Server kennt das Dokument nicht (mehr).", "The MatPaper server doesn’t know the document (anymore).")),
+            _ => (StorageErrorKind.Unknown, refusal ?? F("Der MatPaper-Server hat die Anfrage abgelehnt ({0}).", "The MatPaper server refused the request ({0}).", (int)status)),
         };
         throw new StorageException(kind, message) { Field = field, Status = (int)status };
     }
@@ -571,5 +571,5 @@ internal sealed class MatPaperClient : IDisposable
         return (null, null);
     }
 
-    private static StorageException Unreadable() => new(StorageErrorKind.Unknown, "Der MatPaper-Server hat eine unlesbare Antwort geschickt.");
+    private static StorageException Unreadable() => new(StorageErrorKind.Unknown, T("Der MatPaper-Server hat eine unlesbare Antwort geschickt.", "The MatPaper server sent an unreadable answer."));
 }

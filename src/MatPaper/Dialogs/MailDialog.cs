@@ -32,7 +32,7 @@ internal sealed class MailDialog : MatWindow
     private MailDialog(DocumentRecord document, DocumentMail draft, MailWayInfo way, Func<DocumentMail, Task> send)
     {
         _send = send;
-        Title = "Per Mail senden";
+        Title = T("Per Mail senden", "Send by mail");
         Width = 560;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -44,29 +44,35 @@ internal sealed class MailDialog : MatWindow
         _subject.Text = draft.Subject;
         _text.Text = draft.Text;
         Way = way.Way;
-        AutomationProperties.SetName(_to, "An");
-        AutomationProperties.SetName(_cc, "Kopie an");
-        AutomationProperties.SetName(_subject, "Betreff");
+        AutomationProperties.SetName(_to, T("An", "To"));
+        AutomationProperties.SetName(_cc, T("Kopie an", "Cc"));
+        AutomationProperties.SetName(_subject, T("Betreff", "Subject"));
         AutomationProperties.SetName(_text, "Text");
         _confirm = new Button
         {
-            Content = new IconLabel { Icon = "mail", Text = way.Way != MailWay.MailProgram ? "Senden" : "Im Mailprogramm öffnen" },
+            Content = new IconLabel { Icon = "mail", Text = way.Way != MailWay.MailProgram ? T("Senden", "Send") : T("Im Mailprogramm öffnen", "Open in mail program") },
             Theme = Ui.Theme("MatButton.Primary"),
         };
         _confirm.Click += async (_, _) => await ConfirmAsync();
-        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = "Abbrechen" }, IsCancel = true };
+        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = T("Abbrechen", "Cancel") }, IsCancel = true };
         cancel.Click += (_, _) => Close();
         var heading = new TextBlock
         {
-            Text = $"„{Path.GetFileNameWithoutExtension(DocumentMailService.FileNameOf(document))}“ per Mail senden",
+            Text = F("„{0}“ per Mail senden", "Send “{0}” by mail", Path.GetFileNameWithoutExtension(DocumentMailService.FileNameOf(document))),
             FontSize = MatTokens.Type.FsLg,
             FontWeight = FontWeight.SemiBold,
             Margin = new Thickness(0, 0, 0, 12),
             TextWrapping = TextWrapping.Wrap,
         };
-        _toField = new MatFormField { Label = "An", Content = _to, Hint = way.Way == MailWay.MatPaper ? "Mehrere Adressen mit Komma trennen; leer: an den Steuerberater aus MatPaper." : "Mehrere Adressen mit Komma trennen." };
-        _ccField = new MatFormField { Label = "Kopie an", Content = _cc };
-        _subjectField = new MatFormField { Label = "Betreff", Content = _subject };
+        _toField = new MatFormField
+        {
+            Label = T("An", "To"), Content = _to,
+            Hint = way.Way == MailWay.MatPaper
+                ? T("Mehrere Adressen mit Komma trennen; leer: an den Steuerberater aus MatPaper.", "Separate several addresses with commas; empty: to the tax advisor from MatPaper.")
+                : T("Mehrere Adressen mit Komma trennen.", "Separate several addresses with commas."),
+        };
+        _ccField = new MatFormField { Label = T("Kopie an", "Cc"), Content = _cc };
+        _subjectField = new MatFormField { Label = T("Betreff", "Subject"), Content = _subject };
         var wayText = new TextBlock { Text = way.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 14) }.Themed("MatText.Muted");
         Content = new ScrollViewer
         {
@@ -79,7 +85,7 @@ internal sealed class MailDialog : MatWindow
                     _toField,
                     _ccField,
                     _subjectField,
-                    new MatFormField { Label = "Text", Content = _text, Hint = $"Anhang: {DocumentMailService.FileNameOf(document)}." },
+                    new MatFormField { Label = "Text", Content = _text, Hint = F("Anhang: {0}.", "Attachment: {0}.", DocumentMailService.FileNameOf(document)) },
                     wayText,
                     _problem,
                     new ActionBar { Children = { _confirm, cancel } },

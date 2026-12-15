@@ -20,11 +20,11 @@ public static class TextRecognition
     public static bool IsAvailable => !IsDisabledForTests && (HasWindowsOcr || HasMacOcr || TesseractPath.Value is not null);
 
     /// <summary>The recognition that runs, in words (settings page).</summary>
-    public static string Description => IsDisabledForTests ? "aus"
-        : HasWindowsOcr ? "Windows-Texterkennung"
-        : HasMacOcr ? "macOS-Texterkennung (Vision)"
+    public static string Description => IsDisabledForTests ? T("aus", "off")
+        : HasWindowsOcr ? T("Windows-Texterkennung", "Windows text recognition")
+        : HasMacOcr ? T("macOS-Texterkennung (Vision)", "macOS text recognition (Vision)")
         : TesseractPath.Value is { } path ? $"Tesseract ({path})"
-        : "keine (Tesseract installieren)";
+        : T("keine (Tesseract installieren)", "none (install Tesseract)");
 
     private static bool HasWindowsOcr => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 10240) && WindowsOcr.IsAvailable;
 

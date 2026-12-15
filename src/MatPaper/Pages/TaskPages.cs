@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -18,8 +19,9 @@ namespace MatPaper.Pages;
 /// </summary>
 public sealed class TasksPage : UserControl
 {
-    private readonly PageFrame _frame = new("Aufgaben",
-        "Ordner, deren neue Dateien von selbst in den Eingang kommen (ein Scanner, Downloads), und Exporte in einen Ordner (eine Sicherung, die Steuerberaterin). Eine Aufgabe läuft, solange ihre Bibliothek geöffnet ist.");
+    private readonly PageFrame _frame = new(T("Aufgaben", "Tasks"),
+        T("Ordner, deren neue Dateien von selbst in den Eingang kommen (ein Scanner, Downloads), und Exporte in einen Ordner (eine Sicherung, die Steuerberaterin). Eine Aufgabe läuft, solange ihre Bibliothek geöffnet ist.",
+            "Folders whose new files come into the inbox by themselves (a scanner, downloads), and exports into a folder (a backup, the tax advisor). A task runs while its library is open."));
     private readonly TabControl _tabs = new();
     private readonly List<(TabItem Tab, Func<bool> IsAvailable)> _sections = [];
     private List<TabItem> _shown = [];
@@ -28,8 +30,8 @@ public sealed class TasksPage : UserControl
     {
         Local = new LocalTasksSection(this);
         MatPaper = new MatPaperTasksSection(this);
-        AddSection("Auf diesem Computer", Local, () => true);
-        AddSection("In MatPaper", MatPaper, () => MatPaperTaskService.IsMatPaperOpen);
+        AddSection(T("Auf diesem Computer", "On this computer"), Local, () => true);
+        AddSection(T("In MatPaper", "In MatPaper"), MatPaper, () => MatPaperTaskService.IsMatPaperOpen);
         Content = _frame;
         Ui.WhileShown(this, Subscribe, Unsubscribe, Refresh);
     }
@@ -131,20 +133,20 @@ internal sealed class LocalTasksSection : DockPanel
 {
     private readonly TasksPage _page;
     private readonly EntryList<LibraryTask> _list;
-    private readonly Button _run = Ui.Button("play", "Jetzt ausführen", "MatButton.Primary");
-    private readonly Button _newImport = Ui.Button("upload", "Neue Import-Aufgabe");
-    private readonly Button _newExport = Ui.Button("export", "Neue Export-Aufgabe");
-    private readonly Button _edit = Ui.Button("edit", "Bearbeiten");
-    private readonly Button _toggle = Ui.Button("power", "Ausschalten");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly Button _run = Ui.Button("play", T("Jetzt ausführen", "Run now"), "MatButton.Primary");
+    private readonly Button _newImport = Ui.Button("upload", T("Neue Import-Aufgabe", "New import task"));
+    private readonly Button _newExport = Ui.Button("export", T("Neue Export-Aufgabe", "New export task"));
+    private readonly Button _edit = Ui.Button("edit", T("Bearbeiten", "Edit"));
+    private readonly Button _toggle = Ui.Button("power", T("Ausschalten", "Turn off"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
 
     public LocalTasksSection(TasksPage page)
     {
         _page = page;
-        _list = new EntryList<LibraryTask>("Aufgaben suchen", "Aufgaben", TaskService.List,
+        _list = new EntryList<LibraryTask>(T("Aufgaben suchen", "Search tasks"), T("Aufgaben", "Tasks"), TaskService.List,
             (task, search) => EntryList<LibraryTask>.Has(task.Name, search) || EntryList<LibraryTask>.Has(TaskTexts.Describe(task), search), task => task.Id);
-        var kind = _list.Toolbar.AddChoice("Art", ["Alle Arten", "Import", "Export"], 160);
-        var sort = _list.Toolbar.AddChoice("Sortierung", ["Nach Name", "Zuletzt gelaufen", "Als Nächstes dran"], 180);
+        var kind = _list.Toolbar.AddChoice(T("Art", "Kind"), [T("Alle Arten", "All kinds"), "Import", "Export"], 160);
+        var sort = _list.Toolbar.AddChoice(T("Sortierung", "Sort order"), [T("Nach Name", "By name"), T("Zuletzt gelaufen", "Last run"), T("Als Nächstes dran", "Next up")], 180);
         _list.Arrange = tasks =>
         {
             var shown = kind.SelectedIndex > 0 ? tasks.Where(task => (int)task.Kind == kind.SelectedIndex - 1) : tasks;
@@ -156,11 +158,12 @@ internal sealed class LocalTasksSection : DockPanel
             };
         };
         _list.Table
-            .AddColumn("Aufgabe", "4*", NameCell)
-            .AddColumn("Zeitplan", "2*", task => DataTable<LibraryTask>.TextCell(TaskTexts.Schedule(task.Schedule), "Mat.TextMuted"))
-            .AddColumn("Letzter Lauf", "190", task => TaskTexts.LastRunCell(task))
-            .AddColumn("Nächster Lauf", "150", task => DataTable<LibraryTask>.TextCell(TaskTexts.NextRun(task), "Mat.TextMuted"));
-        _list.Table.EmptyText = "Noch keine Aufgabe. Eine Import-Aufgabe holt neue Dateien aus einem Ordner (einem Scanner), eine Export-Aufgabe kopiert Dokumente in einen Ordner.";
+            .AddColumn(T("Aufgabe", "Task"), "4*", NameCell)
+            .AddColumn(T("Zeitplan", "Schedule"), "2*", task => DataTable<LibraryTask>.TextCell(TaskTexts.Schedule(task.Schedule), "Mat.TextMuted"))
+            .AddColumn(T("Letzter Lauf", "Last run"), "190", task => TaskTexts.LastRunCell(task))
+            .AddColumn(T("Nächster Lauf", "Next run"), "150", task => DataTable<LibraryTask>.TextCell(TaskTexts.NextRun(task), "Mat.TextMuted"));
+        _list.Table.EmptyText = T("Noch keine Aufgabe. Eine Import-Aufgabe holt neue Dateien aus einem Ordner (einem Scanner), eine Export-Aufgabe kopiert Dokumente in einen Ordner.",
+            "No task yet. An import task fetches new files from a folder (a scanner), an export task copies documents into a folder.");
         _list.Table.ItemActivated += (_, task) => Ui.MainOf(this)?.ShowTaskForm(task.Id);
         _list.Table.SelectionChanged += (_, _) => UpdateActions();
         _run.Click += async (_, _) =>
@@ -186,7 +189,7 @@ internal sealed class LocalTasksSection : DockPanel
                 try
                 {
                     var saved = TaskService.SetEnabled(task.Id, !task.IsEnabled);
-                    _page.ShowMessage(saved.IsEnabled ? $"„{saved.Name}“ ist eingeschaltet." : $"„{saved.Name}“ ist ausgeschaltet – sie läuft nur noch von Hand.", InfoSeverity.Success);
+                    _page.ShowMessage(saved.IsEnabled ? F("„{0}“ ist eingeschaltet.", "“{0}” is on.", saved.Name) : F("„{0}“ ist ausgeschaltet – sie läuft nur noch von Hand.", "“{0}” is off – it only runs by hand now.", saved.Name), InfoSeverity.Success);
                 }
                 catch (BusinessException exception)
                 {
@@ -203,7 +206,7 @@ internal sealed class LocalTasksSection : DockPanel
                 try
                 {
                     await TaskService.DeleteAsync(task.Id);
-                    _page.ShowMessage($"„{task.Name}“ ist gelöscht.", InfoSeverity.Success);
+                    _page.ShowMessage(F("„{0}“ ist gelöscht.", "“{0}” is deleted.", task.Name), InfoSeverity.Success);
                 }
                 catch (BusinessException exception)
                 {
@@ -248,11 +251,11 @@ internal sealed class LocalTasksSection : DockPanel
             return;
         }
 
-        _page.ShowMessage($"„{task.Name}“ läuft …", InfoSeverity.Info);
+        _page.ShowMessage(F("„{0}“ läuft …", "“{0}” is running …", task.Name), InfoSeverity.Info);
         try
         {
             var run = await TaskService.RunAsync(task.Id);
-            _page.ShowMessage($"„{task.Name}“: {run.Summary}", TaskTexts.Severity(run.State));
+            _page.ShowMessage(F("„{0}“: {1}", "“{0}”: {1}", task.Name, run.Summary), TaskTexts.Severity(run.State));
         }
         catch (BusinessException exception)
         {
@@ -267,12 +270,12 @@ internal sealed class LocalTasksSection : DockPanel
         var chosen = _list.Table.SelectedItem;
         var locked = AccessPolicy.IsConfigurationLocked;
         var running = chosen is not null && TaskService.IsRunning(chosen.Id);
-        _run.Content = new IconLabel { Icon = running ? "stop" : "play", Text = running ? "Abbrechen" : "Jetzt ausführen" };
+        _run.Content = new IconLabel { Icon = running ? "stop" : "play", Text = running ? T("Abbrechen", "Cancel") : T("Jetzt ausführen", "Run now") };
         _run.IsEnabled = chosen is not null && (running || TaskService.CanRun(chosen));
         ToolTip.SetTip(_run, chosen is not null && !running && !TaskService.CanRun(chosen) ? TaskTexts.WhyNot(chosen) : null);
         _newImport.IsEnabled = _newExport.IsEnabled = !locked;
         _edit.IsEnabled = chosen is not null;
-        _toggle.Content = new IconLabel { Icon = "power", Text = chosen is { IsEnabled: false } ? "Einschalten" : "Ausschalten" };
+        _toggle.Content = new IconLabel { Icon = "power", Text = chosen is { IsEnabled: false } ? T("Einschalten", "Turn on") : T("Ausschalten", "Turn off") };
         _toggle.IsEnabled = chosen is not null && !locked;
         _delete.IsEnabled = chosen is not null && !locked;
     }
@@ -284,7 +287,7 @@ internal sealed class LocalTasksSection : DockPanel
         var name = new TextBlock { Text = task.Name, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
         if (!task.IsEnabled)
         {
-            name.Text += " (aus)";
+            name.Text += T(" (aus)", " (off)");
             name.Use(TextBlock.ForegroundProperty, "Mat.TextMuted");
         }
 
@@ -301,7 +304,7 @@ internal sealed class LocalTasksSection : DockPanel
 /// </summary>
 internal sealed class TaskRunsView : StackPanel
 {
-    private readonly DataTable<LibraryTaskRun> _runs = new("Läufe") { Height = 230 };
+    private readonly DataTable<LibraryTaskRun> _runs = new(T("Läufe", "Runs")) { Height = 230 };
     private readonly SelectableTextBlock _log = new() { TextWrapping = TextWrapping.Wrap, FontSize = MatTokens.Type.FsSm };
     private readonly TextBlock _logTitle = new() { FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 8) };
     private readonly Border _logCard;
@@ -310,15 +313,15 @@ internal sealed class TaskRunsView : StackPanel
     {
         Spacing = 0;
         _runs
-            .AddColumn("Gestartet", "150", run => DataTable<LibraryTaskRun>.TextCell(Formats.When(run.Started)))
-            .AddColumn("Zustand", "150", run => TaskTexts.StatePill(run.State, TaskTexts.StateName(run.State)))
-            .AddColumn("Dauer", "90", run => DataTable<LibraryTaskRun>.TextCell(run.Finished is { } end ? Formats.Duration(end - run.Started) : "–", "Mat.TextMuted"))
-            .AddColumn("Dokumente", "90", run => DataTable<LibraryTaskRun>.TextCell(Formats.Count(run.Items)), alignRight: true)
-            .AddColumn("Ergebnis", "3*", run => DataTable<LibraryTaskRun>.TextCell(run.Summary, "Mat.TextMuted"));
-        _runs.EmptyText = "Noch kein Lauf.";
+            .AddColumn(T("Gestartet", "Started"), "150", run => DataTable<LibraryTaskRun>.TextCell(Formats.When(run.Started)))
+            .AddColumn(T("Zustand", "State"), "150", run => TaskTexts.StatePill(run.State, TaskTexts.StateName(run.State)))
+            .AddColumn(T("Dauer", "Duration"), "90", run => DataTable<LibraryTaskRun>.TextCell(run.Finished is { } end ? Formats.Duration(end - run.Started) : "–", "Mat.TextMuted"))
+            .AddColumn(T("Dokumente", "Documents"), "90", run => DataTable<LibraryTaskRun>.TextCell(Formats.Count(run.Items)), alignRight: true)
+            .AddColumn(T("Ergebnis", "Result"), "3*", run => DataTable<LibraryTaskRun>.TextCell(run.Summary, "Mat.TextMuted"));
+        _runs.EmptyText = T("Noch kein Lauf.", "No run yet.");
         _runs.SelectionChanged += (_, _) => ShowLog();
         _log.Use(TextBlock.FontFamilyProperty, "Mat.Mono");
-        AutomationProperties.SetName(_log, "Protokoll des Laufs");
+        AutomationProperties.SetName(_log, T("Protokoll des Laufs", "Log of the run"));
         _logCard = Ui.Card(new ScrollViewer { Content = _log, MaxHeight = 260 }, new Thickness(14, 12));
         Children.Add(_runs);
         Children.Add(_logTitle);
@@ -344,7 +347,7 @@ internal sealed class TaskRunsView : StackPanel
             return;
         }
 
-        _logTitle.Text = $"Protokoll vom {run.Started.ToLocalTime():dd.MM.yyyy, HH:mm:ss}";
+        _logTitle.Text = F("Protokoll vom {0:dd.MM.yyyy, HH:mm:ss}", "Log of {0:G}", run.Started.ToLocalTime());
         _log.Text = run.Log.Count == 0 ? run.Summary : string.Join(Environment.NewLine, run.Log);
     }
 }
@@ -356,18 +359,20 @@ internal sealed class TaskRunsView : StackPanel
 /// </summary>
 public sealed class TaskForm : UserControl
 {
-    private static readonly string[] ImportSchedules = ["Ordner überwachen", "Nur von Hand"];
-    private static readonly string[] ExportSchedules = ["Nur von Hand", "Stündlich", "Täglich", "Wöchentlich"];
-    private static readonly string[] Days = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-    private const string Any = "Alle";
+    private static string[] ImportSchedules => [T("Ordner überwachen", "Watch folder"), T("Nur von Hand", "Only by hand")];
+    private static string[] ExportSchedules => [T("Nur von Hand", "Only by hand"), T("Stündlich", "Hourly"), T("Täglich", "Daily"), T("Wöchentlich", "Weekly")];
 
-    private readonly PageFrame _frame = new("Neue Aufgabe");
+    /// <summary>The weekdays from Monday to Sunday in the language of the program.</summary>
+    private static string[] Days => [.. Enumerable.Range(1, 7).Select(day => CultureInfo.CurrentCulture.DateTimeFormat.GetDayName((DayOfWeek)(day % 7)))];
+    private static string Any => T("Alle", "All");
+
+    private readonly PageFrame _frame = new(T("Neue Aufgabe", "New task"));
     private readonly FormFields _fields = new();
     private readonly TabControl _tabs = new();
-    private readonly TabItem _generalTab = new() { Header = "Allgemein" };
-    private readonly TabItem _whereTab = new() { Header = "Quelle" };
-    private readonly TabItem _whatTab = new() { Header = "Ablage" };
-    private readonly TabItem _historyTab = new() { Header = "Verlauf" };
+    private readonly TabItem _generalTab = new() { Header = T("Allgemein", "General") };
+    private readonly TabItem _whereTab = new() { Header = T("Quelle", "Source") };
+    private readonly TabItem _whatTab = new() { Header = T("Ablage", "Filing") };
+    private readonly TabItem _historyTab = new() { Header = T("Verlauf", "History") };
 
     // Allgemein
     private readonly TextBox _name = new();
@@ -385,13 +390,13 @@ public sealed class TaskForm : UserControl
     private readonly StackPanel _importSource = new() { Spacing = 4 };
     private readonly StackPanel _importFiling = new() { Spacing = 4 };
     private readonly TextBox _folder = new();
-    private readonly TextBox _pattern = new() { Watermark = "leer: alle Dokumente" };
+    private readonly TextBox _pattern = new() { Watermark = T("leer: alle Dokumente", "empty: all documents") };
     private readonly ToggleSwitch _recursive = new();
-    private readonly ComboBox _afterImport = new() { ItemsSource = new[] { "In den Unterordner „Importiert“ verschieben", "Löschen" }, MinWidth = 320 };
+    private readonly ComboBox _afterImport = new() { ItemsSource = new[] { T("In den Unterordner „Importiert“ verschieben", "Move into the subfolder “Importiert”"), T("Löschen", "Delete") }, MinWidth = 320 };
     private readonly TagEditor _tags = new();
-    private readonly NameBox _correspondent = new(CatalogKind.Correspondent, "Korrespondent");
-    private readonly NameBox _type = new(CatalogKind.DocumentType, "Dokumenttyp");
-    private readonly NameBox _project = new(CatalogKind.Project, "Projekt");
+    private readonly NameBox _correspondent = new(CatalogKind.Correspondent, T("Korrespondent", "Correspondent"));
+    private readonly NameBox _type = new(CatalogKind.DocumentType, T("Dokumenttyp", "Document type"));
+    private readonly NameBox _project = new(CatalogKind.Project, T("Projekt", "Project"));
 
     // Ziel and Auswahl (export)
     private readonly StackPanel _exportTarget = new() { Spacing = 4 };
@@ -401,10 +406,10 @@ public sealed class TaskForm : UserControl
     private readonly TextBlock _templateExample = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ToggleSwitch _sidecar = new();
     private readonly ToggleSwitch _csv = new();
-    private readonly ComboBox _selectionKind = new() { ItemsSource = new[] { "Nach eigener Auswahl", "Eine gespeicherte Suche" }, MinWidth = 240 };
+    private readonly ComboBox _selectionKind = new() { ItemsSource = new[] { T("Nach eigener Auswahl", "By your own selection"), T("Eine gespeicherte Suche", "A saved search") }, MinWidth = 240 };
     private readonly ComboBox _savedSearch = new() { MinWidth = 280 };
-    private readonly ComboBox _scope = new() { ItemsSource = new[] { "Alle Dokumente", "Nur im Eingang", "Nur übernommene" }, MinWidth = 240 };
-    private readonly TextBox _text = new() { Watermark = "Wörter im Titel, Text oder in den Namen" };
+    private readonly ComboBox _scope = new() { ItemsSource = new[] { T("Alle Dokumente", "All documents"), T("Nur im Eingang", "Only in the inbox"), T("Nur übernommene", "Only confirmed") }, MinWidth = 240 };
+    private readonly TextBox _text = new() { Watermark = T("Wörter im Titel, Text oder in den Namen", "Words in the title, text or names") };
     private readonly ComboBox _filterCorrespondent = new() { MinWidth = 240 };
     private readonly ComboBox _filterType = new() { MinWidth = 240 };
     private readonly ComboBox _filterTag = new() { MinWidth = 240 };
@@ -413,10 +418,10 @@ public sealed class TaskForm : UserControl
     private readonly MatFormField _savedSearchField;
 
     private readonly TaskRunsView _runs = new();
-    private readonly Button _save = Ui.Button("save", "Speichern", "MatButton.Primary");
-    private readonly Button _run = Ui.Button("play", "Jetzt ausführen");
-    private readonly Button _back = Ui.Button("back", "Zurück");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly Button _save = Ui.Button("save", T("Speichern", "Save"), "MatButton.Primary");
+    private readonly Button _run = Ui.Button("play", T("Jetzt ausführen", "Run now"));
+    private readonly Button _back = Ui.Button("back", T("Zurück", "Back"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
     private readonly List<Guid?> _libraryIds = [];
     private readonly List<Guid> _searchIds = [];
     private LibraryTask _task = TaskService.NewImport();
@@ -424,91 +429,93 @@ public sealed class TaskForm : UserControl
 
     public TaskForm()
     {
-        AutomationProperties.SetName(_name, "Name");
-        AutomationProperties.SetName(_library, "Bibliothek");
-        AutomationProperties.SetName(_schedule, "Zeitplan");
-        AutomationProperties.SetName(_minute, "Minute");
-        AutomationProperties.SetName(_time, "Uhrzeit");
-        AutomationProperties.SetName(_day, "Wochentag");
-        AutomationProperties.SetName(_folder, "Ordner");
-        AutomationProperties.SetName(_pattern, "Dateien");
-        AutomationProperties.SetName(_afterImport, "Nach dem Import");
-        AutomationProperties.SetName(_target, "Zielordner");
-        AutomationProperties.SetName(_template, "Ablagevorlage");
-        AutomationProperties.SetName(_selectionKind, "Auswahl");
-        AutomationProperties.SetName(_savedSearch, "Gespeicherte Suche");
-        AutomationProperties.SetName(_scope, "Umfang");
-        AutomationProperties.SetName(_text, "Suchtext");
-        AutomationProperties.SetName(_filterCorrespondent, "Korrespondent");
-        AutomationProperties.SetName(_filterType, "Dokumenttyp");
-        AutomationProperties.SetName(_filterTag, "Tag");
-        AutomationProperties.SetName(_filterProject, "Projekt");
+        AutomationProperties.SetName(_name, T("Name", "Name"));
+        AutomationProperties.SetName(_library, T("Bibliothek", "Library"));
+        AutomationProperties.SetName(_schedule, T("Zeitplan", "Schedule"));
+        AutomationProperties.SetName(_minute, T("Minute", "Minute"));
+        AutomationProperties.SetName(_time, T("Uhrzeit", "Time"));
+        AutomationProperties.SetName(_day, T("Wochentag", "Weekday"));
+        AutomationProperties.SetName(_folder, T("Ordner", "Folder"));
+        AutomationProperties.SetName(_pattern, T("Dateien", "Files"));
+        AutomationProperties.SetName(_afterImport, T("Nach dem Import", "After the import"));
+        AutomationProperties.SetName(_target, T("Zielordner", "Target folder"));
+        AutomationProperties.SetName(_template, T("Ablagevorlage", "Filing template"));
+        AutomationProperties.SetName(_selectionKind, T("Auswahl", "Selection"));
+        AutomationProperties.SetName(_savedSearch, T("Gespeicherte Suche", "Saved search"));
+        AutomationProperties.SetName(_scope, T("Umfang", "Scope"));
+        AutomationProperties.SetName(_text, T("Suchtext", "Search text"));
+        AutomationProperties.SetName(_filterCorrespondent, T("Korrespondent", "Correspondent"));
+        AutomationProperties.SetName(_filterType, T("Dokumenttyp", "Document type"));
+        AutomationProperties.SetName(_filterTag, T("Tag", "Tag"));
+        AutomationProperties.SetName(_filterProject, T("Projekt", "Project"));
 
         // Allgemein
-        _minuteField = _fields.Add("Minute", "Minute", _minute, "Läuft jede Stunde zu dieser Minute.", _generalTab);
-        _timeField = _fields.Add("Time", "Uhrzeit", _time, "Als SS:MM, z. B. 02:00.", _generalTab);
-        _dayField = _fields.Add("Day", "Wochentag", _day, tab: _generalTab);
+        _minuteField = _fields.Add("Minute", T("Minute", "Minute"), _minute, T("Läuft jede Stunde zu dieser Minute.", "Runs every hour at this minute."), _generalTab);
+        _timeField = _fields.Add("Time", T("Uhrzeit", "Time"), _time, T("Als SS:MM, z. B. 02:00.", "As HH:MM, e.g. 02:00."), _generalTab);
+        _dayField = _fields.Add("Day", T("Wochentag", "Weekday"), _day, tab: _generalTab);
         _schedule.SelectionChanged += (_, _) => ShowSchedule();
         _generalTab.Content = new StackPanel
         {
             Spacing = 4,
             Children =
             {
-                _fields.Add(nameof(LibraryTask.Name), "Name", _name, "So heißt die Aufgabe in der Liste, z. B. „Scanner im Flur“.", _generalTab),
-                _fields.Add(nameof(LibraryTask.LibraryId), "Bibliothek", _library, "Die Aufgabe läuft, solange diese Bibliothek geöffnet ist.", _generalTab),
-                _fields.Add(nameof(LibraryTask.Schedule), "Zeitplan", _schedule, null, _generalTab),
+                _fields.Add(nameof(LibraryTask.Name), T("Name", "Name"), _name, T("So heißt die Aufgabe in der Liste, z. B. „Scanner im Flur“.", "The name of the task in the list, e.g. “Hallway scanner”."), _generalTab),
+                _fields.Add(nameof(LibraryTask.LibraryId), T("Bibliothek", "Library"), _library, T("Die Aufgabe läuft, solange diese Bibliothek geöffnet ist.", "The task runs while this library is open."), _generalTab),
+                _fields.Add(nameof(LibraryTask.Schedule), T("Zeitplan", "Schedule"), _schedule, null, _generalTab),
                 new WrapPanel { Children = { Spaced(_minuteField), Spaced(_timeField), Spaced(_dayField) } },
-                Ui.Card(new StackPanel { Children = { FormFields.SwitchRow("Eingeschaltet", "Aus: Die Aufgabe läuft nur, wenn du „Jetzt ausführen“ wählst.", _enabled, isLast: true) } }, new Thickness(16, 4)),
+                Ui.Card(new StackPanel { Children = { FormFields.SwitchRow(T("Eingeschaltet", "On"), T("Aus: Die Aufgabe läuft nur, wenn du „Jetzt ausführen“ wählst.", "Off: the task only runs when you choose “Run now”."), _enabled, isLast: true) } }, new Thickness(16, 4)),
             },
         };
 
         // Quelle (import)
-        var browseFolder = Browse("Ordner wählen, aus dem die Dokumente kommen", _folder);
-        _importSource.Children.Add(_fields.Add(nameof(ImportTaskSettings.Folder), "Ordner", new DockPanel { Children = { Ui.Docked(browseFolder, Dock.Right), _folder } },
-            "Ein Ordner dieses Computers oder der NAS, z. B. der Ordner, in den der Scanner speichert.", _whereTab));
-        _importSource.Children.Add(_fields.Add(nameof(ImportTaskSettings.Pattern), "Dateien", _pattern,
-            "Welche Dateien: *.pdf, mehrere mit Semikolon (Scan*.pdf; *.jpg). Leer: PDF, Bilder, Office-Dateien und Text.", _whereTab));
-        _importSource.Children.Add(_fields.Add(nameof(ImportTaskSettings.AfterImport), "Nach dem Import", _afterImport,
-            "Verschoben bleibt jede Datei im Ordner erhalten; gelöscht liegt sie nur noch in der Bibliothek.", _whereTab));
-        _importSource.Children.Add(Ui.Card(new StackPanel { Children = { FormFields.SwitchRow("Unterordner einbeziehen", "Auch die Dateien in Unterordnern (nie „Importiert“ und versteckte Ordner).", _recursive, isLast: true) } },
+        var browseFolder = Browse(T("Ordner wählen, aus dem die Dokumente kommen", "Choose the folder the documents come from"), _folder);
+        _importSource.Children.Add(_fields.Add(nameof(ImportTaskSettings.Folder), T("Ordner", "Folder"), new DockPanel { Children = { Ui.Docked(browseFolder, Dock.Right), _folder } },
+            T("Ein Ordner dieses Computers oder der NAS, z. B. der Ordner, in den der Scanner speichert.", "A folder of this computer or the NAS, e.g. the folder the scanner saves to."), _whereTab));
+        _importSource.Children.Add(_fields.Add(nameof(ImportTaskSettings.Pattern), T("Dateien", "Files"), _pattern,
+            T("Welche Dateien: *.pdf, mehrere mit Semikolon (Scan*.pdf; *.jpg). Leer: PDF, Bilder, Office-Dateien und Text.", "Which files: *.pdf, several with semicolons (Scan*.pdf; *.jpg). Empty: PDF, images, Office files and text."), _whereTab));
+        _importSource.Children.Add(_fields.Add(nameof(ImportTaskSettings.AfterImport), T("Nach dem Import", "After the import"), _afterImport,
+            T("Verschoben bleibt jede Datei im Ordner erhalten; gelöscht liegt sie nur noch in der Bibliothek.", "Moved, every file stays in the folder; deleted, it is only in the library."), _whereTab));
+        _importSource.Children.Add(Ui.Card(new StackPanel { Children = { FormFields.SwitchRow(T("Unterordner einbeziehen", "Include subfolders"), T("Auch die Dateien in Unterordnern (nie „Importiert“ und versteckte Ordner).", "Also the files in subfolders (never “Importiert” and hidden folders)."), _recursive, isLast: true) } },
             new Thickness(16, 4)));
 
         // Ablage (import)
-        _importFiling.Children.Add(new TextBlock { Text = "Das bekommen alle Dokumente dieser Aufgabe im Eingang. Mit Korrespondent oder Typ macht MatPaper dazu keine Vorschläge mehr.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) }.Themed("MatText.Muted"));
-        _importFiling.Children.Add(_fields.Add(nameof(ImportTaskSettings.Tags), "Tags", _tags, tab: _whatTab));
-        _importFiling.Children.Add(FormFields.Pair(_fields.Add(nameof(ImportTaskSettings.Correspondent), "Korrespondent", _correspondent, tab: _whatTab),
-            _fields.Add(nameof(ImportTaskSettings.DocumentType), "Dokumenttyp", _type, tab: _whatTab)));
-        _importFiling.Children.Add(FormFields.Pair(_fields.Add(nameof(ImportTaskSettings.Project), "Projekt", _project, tab: _whatTab), new Panel()));
+        _importFiling.Children.Add(new TextBlock { Text = T("Das bekommen alle Dokumente dieser Aufgabe im Eingang. Mit Korrespondent oder Typ macht MatPaper dazu keine Vorschläge mehr.", "All documents of this task get this in the inbox. With a correspondent or type, MatPaper makes no more suggestions for it."), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) }.Themed("MatText.Muted"));
+        _importFiling.Children.Add(_fields.Add(nameof(ImportTaskSettings.Tags), T("Tags", "Tags"), _tags, tab: _whatTab));
+        _importFiling.Children.Add(FormFields.Pair(_fields.Add(nameof(ImportTaskSettings.Correspondent), T("Korrespondent", "Correspondent"), _correspondent, tab: _whatTab),
+            _fields.Add(nameof(ImportTaskSettings.DocumentType), T("Dokumenttyp", "Document type"), _type, tab: _whatTab)));
+        _importFiling.Children.Add(FormFields.Pair(_fields.Add(nameof(ImportTaskSettings.Project), T("Projekt", "Project"), _project, tab: _whatTab), new Panel()));
 
         // Ziel (export)
-        var browseTarget = Browse("Ordner für die Kopien wählen", _target);
+        var browseTarget = Browse(T("Ordner für die Kopien wählen", "Choose a folder for the copies"), _target);
         _templateExample.Themed("MatText.Muted");
         _template.TextChanged += (_, _) => _templateExample.Text = TaskTexts.TemplateExample((_template.Text ?? "").Trim());
-        var libraryTemplate = Ui.Button("restore", "Wie die Bibliothek");
+        var libraryTemplate = Ui.Button("restore", T("Wie die Bibliothek", "Like the library"));
         libraryTemplate.Click += (_, _) => _template.Text = LibraryOfForm()?.PathTemplate ?? Library.DefaultPathTemplate;
-        _exportTarget.Children.Add(_fields.Add(nameof(ExportTaskSettings.TargetFolder), "Zielordner", new DockPanel { Children = { Ui.Docked(browseTarget, Dock.Right), _target } },
-            "Ein Ordner außerhalb der Bibliothek: ein USB-Stick, die NAS, ein Ordner zum Teilen. Kopiert wird nur, was neu ist oder sich geändert hat.", _whereTab));
-        _exportTarget.Children.Add(_fields.Add(nameof(ExportTaskSettings.PathTemplate), "Ablagevorlage", _template,
-            "Wie die Kopien heißen. Platzhalter: " + string.Join(" ", Core.Files.PathTemplate.Tokens) + ". Leer: die Vorlage der Bibliothek.", _whereTab));
+        _exportTarget.Children.Add(_fields.Add(nameof(ExportTaskSettings.TargetFolder), T("Zielordner", "Target folder"), new DockPanel { Children = { Ui.Docked(browseTarget, Dock.Right), _target } },
+            T("Ein Ordner außerhalb der Bibliothek: ein USB-Stick, die NAS, ein Ordner zum Teilen. Kopiert wird nur, was neu ist oder sich geändert hat.",
+                "A folder outside the library: a USB stick, the NAS, a folder for sharing. Only what is new or has changed is copied."), _whereTab));
+        _exportTarget.Children.Add(_fields.Add(nameof(ExportTaskSettings.PathTemplate), T("Ablagevorlage", "Filing template"), _template,
+            T("Wie die Kopien heißen. Platzhalter: ", "How the copies are named. Placeholders: ") + string.Join(" ", Core.Files.PathTemplate.Tokens) + T(". Leer: die Vorlage der Bibliothek.", ". Empty: the library’s template."), _whereTab));
         _exportTarget.Children.Add(_templateExample);
         _exportTarget.Children.Add(new ActionBar { Margin = new Thickness(0, 8, 0, 12), Children = { libraryTemplate } });
         _exportTarget.Children.Add(Ui.Card(new StackPanel
         {
             Children =
             {
-                FormFields.SwitchRow("Metadaten neben jede Kopie", "Die Datei .matpaper.json mit Titel, Datum, Korrespondent, Tags und Beträgen – der MatPaper-Server und MatPaper Desktop lesen sie.", _sidecar),
-                FormFields.SwitchRow("Liste „dokumente.csv“", "Eine Tabelle aller Dokumente mit ihren Angaben im Zielordner (öffnet sich in Excel).", _csv, isLast: true),
+                FormFields.SwitchRow(T("Metadaten neben jede Kopie", "Metadata beside every copy"), T("Die Datei .matpaper.json mit Titel, Datum, Korrespondent, Tags und Beträgen – der MatPaper-Server und MatPaper Desktop lesen sie.",
+                    "The file .matpaper.json with title, date, correspondent, tags and amounts – the MatPaper server and MatPaper Desktop read it."), _sidecar),
+                FormFields.SwitchRow(T("Liste „dokumente.csv“", "List “dokumente.csv”"), T("Eine Tabelle aller Dokumente mit ihren Angaben im Zielordner (öffnet sich in Excel).", "A table of all documents with their details in the target folder (opens in Excel)."), _csv, isLast: true),
             },
         }, new Thickness(16, 4)));
 
         // Auswahl (export)
         _selectionKind.SelectionChanged += (_, _) => ShowSelection();
-        _savedSearchField = _fields.Add(nameof(ExportTaskSettings.Selection), "Gespeicherte Suche", _savedSearch, "Die Dokumente, die diese Suche gerade findet.", _whatTab);
-        _ownSelection.Children.Add(FormFields.Pair(_fields.Add("Scope", "Umfang", _scope, tab: _whatTab), _fields.Add("Text", "Suchtext", _text, tab: _whatTab)));
-        _ownSelection.Children.Add(FormFields.Pair(_fields.Add("FilterCorrespondent", "Korrespondent", _filterCorrespondent, tab: _whatTab),
-            _fields.Add("FilterDocumentType", "Dokumenttyp", _filterType, tab: _whatTab)));
-        _ownSelection.Children.Add(FormFields.Pair(_fields.Add("FilterTag", "Tag", _filterTag, tab: _whatTab), _fields.Add("FilterProject", "Projekt", _filterProject, tab: _whatTab)));
-        _exportSelection.Children.Add(_fields.Add("SelectionKind", "Welche Dokumente", _selectionKind, tab: _whatTab));
+        _savedSearchField = _fields.Add(nameof(ExportTaskSettings.Selection), T("Gespeicherte Suche", "Saved search"), _savedSearch, T("Die Dokumente, die diese Suche gerade findet.", "The documents this search finds right now."), _whatTab);
+        _ownSelection.Children.Add(FormFields.Pair(_fields.Add("Scope", T("Umfang", "Scope"), _scope, tab: _whatTab), _fields.Add("Text", T("Suchtext", "Search text"), _text, tab: _whatTab)));
+        _ownSelection.Children.Add(FormFields.Pair(_fields.Add("FilterCorrespondent", T("Korrespondent", "Correspondent"), _filterCorrespondent, tab: _whatTab),
+            _fields.Add("FilterDocumentType", T("Dokumenttyp", "Document type"), _filterType, tab: _whatTab)));
+        _ownSelection.Children.Add(FormFields.Pair(_fields.Add("FilterTag", T("Tag", "Tag"), _filterTag, tab: _whatTab), _fields.Add("FilterProject", T("Projekt", "Project"), _filterProject, tab: _whatTab)));
+        _exportSelection.Children.Add(_fields.Add("SelectionKind", T("Welche Dokumente", "Which documents"), _selectionKind, tab: _whatTab));
         _exportSelection.Children.Add(_savedSearchField);
         _exportSelection.Children.Add(_ownSelection);
 
@@ -580,11 +587,11 @@ public sealed class TaskForm : UserControl
 
     internal TaskRunsView Runs => _runs;
 
-    internal static Task<bool> ConfirmDeleteAsync(Control owner, LibraryTask task) => ConfirmDialog.AskAsync(Ui.WindowOf(owner), $"„{task.Name}“ löschen?",
+    internal static Task<bool> ConfirmDeleteAsync(Control owner, LibraryTask task) => ConfirmDialog.AskAsync(Ui.WindowOf(owner), F("„{0}“ löschen?", "Delete “{0}”?", task.Name),
         task.Kind == LibraryTaskKind.Import
-            ? "Die Aufgabe und ihr Verlauf gehen; der Ordner und die Dokumente der Bibliothek bleiben."
-            : "Die Aufgabe und ihr Verlauf gehen; die Kopien im Zielordner bleiben.",
-        "Löschen", isDestructive: true);
+            ? T("Die Aufgabe und ihr Verlauf gehen; der Ordner und die Dokumente der Bibliothek bleiben.", "The task and its history go; the folder and the documents of the library stay.")
+            : T("Die Aufgabe und ihr Verlauf gehen; die Kopien im Zielordner bleiben.", "The task and its history go; the copies in the target folder stay."),
+        T("Löschen", "Delete"), isDestructive: true);
 
     /// <summary>The task of <paramref name="id"/>, or a new one of <paramref name="kind"/> for the open library.</summary>
     public void Load(Guid? id, LibraryTaskKind kind = LibraryTaskKind.Import)
@@ -595,12 +602,12 @@ public sealed class TaskForm : UserControl
         _isNew = existing is null;
         _task = existing ?? (kind == LibraryTaskKind.Import ? TaskService.NewImport() : TaskService.NewExport());
         var isImport = _task.Kind == LibraryTaskKind.Import;
-        _frame.TitleText.Text = _isNew ? (isImport ? "Neue Import-Aufgabe" : "Neue Export-Aufgabe") : $"Aufgabe „{_task.Name}“";
+        _frame.TitleText.Text = _isNew ? (isImport ? T("Neue Import-Aufgabe", "New import task") : T("Neue Export-Aufgabe", "New export task")) : F("Aufgabe „{0}“", "Task “{0}”", _task.Name);
         _frame.Subtitle = isImport
-            ? "Neue Dateien eines Ordners kommen in den Eingang der Bibliothek – mit Tags und Namen, die du hier festlegst."
-            : "Dokumente der Bibliothek als Kopie in einen Ordner – nach einer Vorlage benannt, mit Metadaten und einer Liste.";
-        _whereTab.Header = isImport ? "Quelle" : "Ziel";
-        _whatTab.Header = isImport ? "Ablage" : "Auswahl";
+            ? T("Neue Dateien eines Ordners kommen in den Eingang der Bibliothek – mit Tags und Namen, die du hier festlegst.", "New files of a folder come into the library’s inbox – with the tags and names you set here.")
+            : T("Dokumente der Bibliothek als Kopie in einen Ordner – nach einer Vorlage benannt, mit Metadaten und einer Liste.", "Documents of the library as copies in a folder – named by a template, with metadata and a list.");
+        _whereTab.Header = isImport ? T("Quelle", "Source") : T("Ziel", "Target");
+        _whatTab.Header = isImport ? T("Ablage", "Filing") : T("Auswahl", "Selection");
         _importSource.IsVisible = _importFiling.IsVisible = isImport;
         _exportTarget.IsVisible = _exportSelection.IsVisible = !isImport;
         _historyTab.IsVisible = !_isNew;
@@ -645,7 +652,8 @@ public sealed class TaskForm : UserControl
         _delete.IsVisible = !_isNew;
         if (locked)
         {
-            _frame.Message.Show("Von deiner Organisation festgelegt: Aufgaben können nicht geändert werden (Richtlinie LockConfiguration).", InfoSeverity.Info);
+            _frame.Message.Show(T("Von deiner Organisation festgelegt: Aufgaben können nicht geändert werden (Richtlinie LockConfiguration).",
+                "Set by your organization: tasks can’t be changed (policy LockConfiguration)."), InfoSeverity.Info);
         }
 
         _tabs.SelectedIndex = 0;
@@ -665,7 +673,7 @@ public sealed class TaskForm : UserControl
 
     private Button Browse(string title, TextBox box)
     {
-        var browse = Ui.Button("folder-open", "Durchsuchen …");
+        var browse = Ui.Button("folder-open", T("Durchsuchen …", "Browse …"));
         browse.Margin = new Thickness(8, 0, 0, 0);
         browse.Click += async (_, _) =>
         {
@@ -696,8 +704,9 @@ public sealed class TaskForm : UserControl
         _timeField.IsVisible = kind is ScheduleKind.Daily or ScheduleKind.Weekly;
         _dayField.IsVisible = kind == ScheduleKind.Weekly;
         var hint = kind == ScheduleKind.Watch
-            ? $"MatPaper sieht alle {SettingsService.Get().WatchIntervalSeconds} Sekunden in den Ordner (Einstellungen › Bibliothek)."
-            : kind == ScheduleKind.Manual ? "Nur wenn du „Jetzt ausführen“ wählst." : "War MatPaper zur Zeit aus, läuft die Aufgabe beim nächsten Start.";
+            ? F("MatPaper sieht alle {0} Sekunden in den Ordner (Einstellungen › Bibliothek).", "MatPaper looks into the folder every {0} seconds (Settings › Library).", SettingsService.Get().WatchIntervalSeconds)
+            : kind == ScheduleKind.Manual ? T("Nur wenn du „Jetzt ausführen“ wählst.", "Only when you choose “Run now”.")
+                : T("War MatPaper zur Zeit aus, läuft die Aufgabe beim nächsten Start.", "If MatPaper was off at the time, the task runs at the next start.");
         _fields.Find(nameof(LibraryTask.Schedule))!.Hint = hint;
     }
 
@@ -716,7 +725,7 @@ public sealed class TaskForm : UserControl
         }
 
         var running = !_isNew && TaskService.IsRunning(_task.Id);
-        _run.Content = new IconLabel { Icon = running ? "stop" : "play", Text = running ? "Abbrechen" : "Jetzt ausführen" };
+        _run.Content = new IconLabel { Icon = running ? "stop" : "play", Text = running ? T("Abbrechen", "Cancel") : T("Jetzt ausführen", "Run now") };
         _run.IsEnabled = running || TaskService.CanRun(_task with { LibraryId = SelectedLibraryId() });
     }
 
@@ -733,7 +742,7 @@ public sealed class TaskForm : UserControl
         }
 
         _libraryIds.Add(null);
-        names.Add("Jede geöffnete Bibliothek");
+        names.Add(T("Jede geöffnete Bibliothek", "Any open library"));
         _library.ItemsSource = names;
         _library.SelectedIndex = Math.Max(0, _libraryIds.IndexOf(chosen));
     }
@@ -755,7 +764,7 @@ public sealed class TaskForm : UserControl
         if (chosen is { } id && !_searchIds.Contains(id))
         {
             _searchIds.Add(id);
-            names.Add("(nicht in der geöffneten Bibliothek)");
+            names.Add(T("(nicht in der geöffneten Bibliothek)", "(not in the open library)"));
         }
 
         _savedSearch.ItemsSource = names;
@@ -785,7 +794,7 @@ public sealed class TaskForm : UserControl
         if (kind is ScheduleKind.Daily or ScheduleKind.Weekly &&
             !TimeOnly.TryParseExact((_time.Text ?? "").Trim(), ["H:mm", "HH:mm", "H.mm", "HH.mm"], Formats.German, System.Globalization.DateTimeStyles.None, out time))
         {
-            _fields.ShowError("Time", "Gib die Uhrzeit als SS:MM an, z. B. 02:00.");
+            _fields.ShowError("Time", T("Gib die Uhrzeit als SS:MM an, z. B. 02:00.", "Enter the time as HH:MM, e.g. 02:00."));
             return null;
         }
 
@@ -824,7 +833,7 @@ public sealed class TaskForm : UserControl
         var bySearch = _selectionKind.SelectedIndex == 1;
         if (bySearch && (_savedSearch.SelectedIndex < 0 || _savedSearch.SelectedIndex >= _searchIds.Count))
         {
-            _fields.ShowError(nameof(ExportTaskSettings.Selection), "Wähle eine gespeicherte Suche – oder eine eigene Auswahl.");
+            _fields.ShowError(nameof(ExportTaskSettings.Selection), T("Wähle eine gespeicherte Suche – oder eine eigene Auswahl.", "Choose a saved search – or your own selection."));
             return null;
         }
 
@@ -900,9 +909,9 @@ public sealed class TaskForm : UserControl
             return;
         }
 
-        _frame.TitleText.Text = $"Aufgabe „{_task.Name}“";
+        _frame.TitleText.Text = F("Aufgabe „{0}“", "Task “{0}”", _task.Name);
         _delete.IsVisible = _historyTab.IsVisible = true;
-        _frame.Message.Show($"„{_task.Name}“ läuft …", InfoSeverity.Info);
+        _frame.Message.Show(F("„{0}“ läuft …", "“{0}” is running …", _task.Name), InfoSeverity.Info);
         var atField = false;
         try
         {
@@ -937,8 +946,9 @@ internal static class TaskTexts
         var parts = new List<string>();
         if (task.Kind == LibraryTaskKind.Import && task.Import is { } import)
         {
-            parts.Add($"Import aus {import.Folder}{(import.Recursive ? " mit Unterordnern" : "")}{(import.Pattern.Length > 0 ? $" ({import.Pattern})" : "")} → Eingang");
-            parts.Add(import.AfterImport == AfterImport.Delete ? "danach löschen" : "danach nach „Importiert“");
+            parts.Add(F("Import aus {0}{1}{2} → Eingang", "Import from {0}{1}{2} → Inbox", import.Folder, import.Recursive ? T(" mit Unterordnern", " with subfolders") : "",
+                import.Pattern.Length > 0 ? $" ({import.Pattern})" : ""));
+            parts.Add(import.AfterImport == AfterImport.Delete ? T("danach löschen", "then delete") : T("danach nach „Importiert“", "then to “Importiert”"));
             if (import.Tags.Count > 0)
             {
                 parts.Add("Tags " + string.Join(", ", import.Tags));
@@ -951,22 +961,22 @@ internal static class TaskTexts
             parts.Add($"Export: {Selection(export.Selection)} → {export.TargetFolder}");
             if (export.WithSidecar)
             {
-                parts.Add("mit Metadaten");
+                parts.Add(T("mit Metadaten", "with metadata"));
             }
 
             if (export.WriteCsv)
             {
-                parts.Add("mit CSV");
+                parts.Add(T("mit CSV", "with CSV"));
             }
         }
 
         if (task.LibraryId is null)
         {
-            parts.Add("jede Bibliothek");
+            parts.Add(T("jede Bibliothek", "any library"));
         }
         else if (task.LibraryId != LibraryService.Current?.Id)
         {
-            parts.Add("Bibliothek " + (LibraryService.Find(task.LibraryId.Value)?.Name ?? "(entfernt)"));
+            parts.Add(T("Bibliothek ", "Library ") + (LibraryService.Find(task.LibraryId.Value)?.Name ?? T("(entfernt)", "(removed)")));
         }
 
         return string.Join(" · ", parts);
@@ -977,21 +987,26 @@ internal static class TaskTexts
     {
         if (selection.SavedSearchId is { } id)
         {
-            return SearchService.Find(id) is { } search ? $"Suche „{search.Name}“" : "eine gespeicherte Suche";
+            return SearchService.Find(id) is { } search ? F("Suche „{0}“", "Search “{0}”", search.Name) : T("eine gespeicherte Suche", "a saved search");
         }
 
         var parts = new List<string>
         {
-            selection.Scope switch { ExportScope.Inbox => "Dokumente im Eingang", ExportScope.Reviewed => "übernommene Dokumente", _ => "alle Dokumente" },
+            selection.Scope switch
+            {
+                ExportScope.Inbox => T("Dokumente im Eingang", "documents in the inbox"),
+                ExportScope.Reviewed => T("übernommene Dokumente", "confirmed documents"),
+                _ => T("alle Dokumente", "all documents"),
+            },
         };
         if (selection.Text.Length > 0)
         {
-            parts.Add($"„{selection.Text}“");
+            parts.Add(F("„{0}“", "“{0}”", selection.Text));
         }
 
         if (selection.Correspondent is { } correspondent)
         {
-            parts.Add($"von {correspondent}");
+            parts.Add(F("von {0}", "from {0}", correspondent));
         }
 
         parts.AddRange(new[] { selection.DocumentType, selection.Project }.OfType<string>());
@@ -1005,55 +1020,55 @@ internal static class TaskTexts
 
     public static string Schedule(TaskSchedule schedule) => schedule.Kind switch
     {
-        ScheduleKind.Watch => $"Überwacht (alle {SettingsService.Get().WatchIntervalSeconds} s)",
-        ScheduleKind.Hourly => $"Stündlich zur Minute {schedule.Minute}",
-        ScheduleKind.Daily => $"Täglich um {schedule.Time.ToString("HH:mm", Formats.German)}",
-        ScheduleKind.Weekly => $"{Formats.German.DateTimeFormat.GetDayName(schedule.Day)}s um {schedule.Time.ToString("HH:mm", Formats.German)}",
-        _ => "Von Hand",
+        ScheduleKind.Watch => F("Überwacht (alle {0} s)", "Watched (every {0} s)", SettingsService.Get().WatchIntervalSeconds),
+        ScheduleKind.Hourly => F("Stündlich zur Minute {0}", "Hourly at minute {0}", schedule.Minute),
+        ScheduleKind.Daily => F("Täglich um {0}", "Daily at {0}", schedule.Time.ToString("t", CultureInfo.CurrentCulture)),
+        ScheduleKind.Weekly => F("{0}s um {1}", "{0}s at {1}", CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(schedule.Day), schedule.Time.ToString("t", CultureInfo.CurrentCulture)),
+        _ => T("Von Hand", "By hand"),
     };
 
     public static string NextRun(LibraryTask task)
     {
         if (!task.IsEnabled)
         {
-            return "Ausgeschaltet";
+            return T("Ausgeschaltet", "Off");
         }
 
         if (task.Schedule.Kind == ScheduleKind.Manual)
         {
-            return "Von Hand";
+            return T("Von Hand", "By hand");
         }
 
         if (!TaskService.CanRun(task))
         {
-            return "Wenn die Bibliothek offen ist";
+            return T("Wenn die Bibliothek offen ist", "When the library is open");
         }
 
         if (task.Schedule.Kind == ScheduleKind.Watch)
         {
-            return "Laufend";
+            return T("Laufend", "Continuously");
         }
 
-        return TaskService.NextRun(task) is { } next && next > Core.Infrastructure.AppClock.Now ? Formats.When(next) : "Gleich";
+        return TaskService.NextRun(task) is { } next && next > Core.Infrastructure.AppClock.Now ? Formats.When(next) : T("Gleich", "Soon");
     }
 
     /// <summary>Why a task cannot run now (a tool tip).</summary>
     public static string WhyNot(LibraryTask task) => LibraryService.Current is null
-        ? "Es ist keine Bibliothek geöffnet."
+        ? T("Es ist keine Bibliothek geöffnet.", "No library is open.")
         : task.LibraryId is { } id && id != LibraryService.Current.Id
-            ? $"Die Aufgabe gehört zur Bibliothek „{LibraryService.Find(id)?.Name ?? "?"}“."
-            : "Diese Bibliothek darf hier nicht geändert werden.";
+            ? F("Die Aufgabe gehört zur Bibliothek „{0}“.", "The task belongs to the library “{0}”.", LibraryService.Find(id)?.Name ?? "?")
+            : T("Diese Bibliothek darf hier nicht geändert werden.", "This library can’t be changed here.");
 
     public static Control LastRunCell(LibraryTask task)
     {
         if (TaskService.IsRunning(task.Id))
         {
-            return new StatePill("Läuft …", "refresh", Tone.Accent);
+            return new StatePill(T("Läuft …", "Running …"), "refresh", Tone.Accent);
         }
 
         if (TaskService.LastRun(task.Id) is not { } run)
         {
-            return DataTable<LibraryTask>.TextCell("Noch nie", "Mat.TextMuted");
+            return DataTable<LibraryTask>.TextCell(T("Noch nie", "Never"), "Mat.TextMuted");
         }
 
         var pill = StatePill(run.State, Formats.When(run.Started));
@@ -1071,10 +1086,10 @@ internal static class TaskTexts
 
     public static string StateName(TaskRunState state) => state switch
     {
-        TaskRunState.Success => "Erfolgreich",
-        TaskRunState.Failed => "Fehler",
-        TaskRunState.Cancelled => "Abgebrochen",
-        _ => "Läuft",
+        TaskRunState.Success => T("Erfolgreich", "Succeeded"),
+        TaskRunState.Failed => T("Fehler", "Failed"),
+        TaskRunState.Cancelled => T("Abgebrochen", "Canceled"),
+        _ => T("Läuft", "Running"),
     };
 
     public static InfoSeverity Severity(TaskRunState state) => state switch
@@ -1093,9 +1108,9 @@ internal static class TaskTexts
             return problem;
         }
 
-        return "Beispiel: " + Core.Files.PathTemplate.Build(used, new DocumentMeta
+        return T("Beispiel: ", "Example: ") + Core.Files.PathTemplate.Build(used, new DocumentMeta
         {
-            Title = "Stromabrechnung", Correspondent = "Stadtwerke", DocumentType = "Rechnung", ArchiveSerialNumber = 117,
+            Title = T("Stromabrechnung", "Electricity bill"), Correspondent = T("Stadtwerke", "City utilities"), DocumentType = T("Rechnung", "Invoice"), ArchiveSerialNumber = 117,
         }, new DateOnly(2026, 3, 14), "scan.pdf");
     }
 
@@ -1104,27 +1119,27 @@ internal static class TaskTexts
     {
         var parts = new List<string>
         {
-            result.Total == 1 ? $"1 Dokument nach {folder} exportiert" : $"{Formats.Count(result.Total)} Dokumente nach {folder} exportiert",
+            result.Total == 1 ? F("1 Dokument nach {0} exportiert", "1 document exported to {0}", folder) : F("{0} Dokumente nach {1} exportiert", "{0} documents exported to {1}", Formats.Count(result.Total), folder),
         };
         var details = new List<string>();
         if (result.Copied > 0)
         {
-            details.Add($"{result.Copied} kopiert");
+            details.Add(F("{0} kopiert", "{0} copied", result.Copied));
         }
 
         if (result.Moved > 0)
         {
-            details.Add($"{result.Moved} verschoben");
+            details.Add(F("{0} verschoben", "{0} moved", result.Moved));
         }
 
         if (result.Updated > 0)
         {
-            details.Add($"{result.Updated} mit neuen Metadaten");
+            details.Add(F("{0} mit neuen Metadaten", "{0} with new metadata", result.Updated));
         }
 
         if (result.Unchanged > 0)
         {
-            details.Add($"{result.Unchanged} unverändert");
+            details.Add(F("{0} unverändert", "{0} unchanged", result.Unchanged));
         }
 
         if (details.Count > 0)
@@ -1134,7 +1149,7 @@ internal static class TaskTexts
 
         if (result.Failed.Count > 0)
         {
-            parts.Add($"nicht exportiert: {string.Join("; ", result.Failed.Take(3))}");
+            parts.Add(F("nicht exportiert: {0}", "not exported: {0}", string.Join("; ", result.Failed.Take(3))));
         }
 
         return string.Join(" · ", parts) + ".";

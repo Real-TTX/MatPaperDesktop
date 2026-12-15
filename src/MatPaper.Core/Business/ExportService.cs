@@ -39,7 +39,7 @@ public static class ExportService
 
         if (ids.Count == 0)
         {
-            throw new BusinessException("Es ist kein Dokument gewählt und die Liste ist leer.");
+            throw new BusinessException(T("Es ist kein Dokument gewählt und die Liste ist leer.", "No document is selected and the list is empty."));
         }
 
         var documents = Ordered(session.Index.FindMany(ids), ids);
@@ -51,15 +51,15 @@ public static class ExportService
     {
         if (folder.Length == 0)
         {
-            return "Wähle den Ordner, in den die Kopien kommen.";
+            return T("Wähle den Ordner, in den die Kopien kommen.", "Choose the folder the copies go to.");
         }
 
         if (!Path.IsPathFullyQualified(folder))
         {
-            return $"„{folder}“ ist kein vollständiger Pfad eines Ordners.";
+            return F("„{0}“ ist kein vollständiger Pfad eines Ordners.", "“{0}” isn’t the full path of a folder.", folder);
         }
 
-        return TaskService.LibraryContaining(folder) is { } library ? $"Der Ordner liegt in der Bibliothek „{library}“ – wähle einen Ordner außerhalb." : null;
+        return TaskService.LibraryContaining(folder) is { } library ? F("Der Ordner liegt in der Bibliothek „{0}“ – wähle einen Ordner außerhalb.", "The folder is inside the library “{0}” – choose a folder outside it.", library) : null;
     }
 
     /// <summary>The documents of a selection in the open library (a saved search, or the selection's own filter), in the order of the library.</summary>
@@ -69,7 +69,7 @@ public static class ExportService
         DocumentQuery query;
         if (selection.SavedSearchId is { } id)
         {
-            var search = SearchService.Find(id) ?? throw new BusinessException("Die gespeicherte Suche gibt es in dieser Bibliothek nicht (mehr).", nameof(ExportTaskSettings.Selection));
+            var search = SearchService.Find(id) ?? throw new BusinessException(T("Die gespeicherte Suche gibt es in dieser Bibliothek nicht (mehr).", "The saved search doesn’t exist in this library (anymore)."), nameof(ExportTaskSettings.Selection));
             query = new DocumentQuery { Scope = search.Scope, Filter = search.Filter, Sort = DocumentSort.Oldest };
         }
         else
@@ -107,7 +107,7 @@ public static class ExportService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new BusinessException($"Der Ordner „{root}“ ließ sich nicht anlegen: {ex.Message}", nameof(ExportTaskSettings.TargetFolder));
+            throw new BusinessException(F("Der Ordner „{0}“ ließ sich nicht anlegen: {1}", "The folder “{0}” couldn’t be created: {1}", root, ex.Message), nameof(ExportTaskSettings.TargetFolder));
         }
 
         var template = string.IsNullOrWhiteSpace(options.PathTemplate) ? session.Library.PathTemplate : options.PathTemplate;
@@ -165,7 +165,7 @@ public static class ExportService
                         }
 
                         RemoveEmptyFolders(root, Path.GetDirectoryName(earlier)!);
-                        log.Add($"Verschoben: {entry!.Path} → {path}");
+                        log.Add(F("Verschoben: {0} → {1}", "Moved: {0} → {1}", entry!.Path, path));
                         moved++;
                         changed = true;
                         entry = entry with { Path = path };
@@ -189,7 +189,7 @@ public static class ExportService
                             File.Copy(source, temporary);
                             File.SetLastWriteTimeUtc(temporary, File.GetLastWriteTimeUtc(source));
                             File.Move(temporary, local, overwrite: true);
-                            log.Add($"Kopiert: {path}");
+                            log.Add(F("Kopiert: {0}", "Copied: {0}", path));
                             copied++;
                             changed = true;
                         }
@@ -197,7 +197,7 @@ public static class ExportService
 
                     if (options.WithSidecar && WriteSidecarWhenChanged(local, document.Meta, hash) && !changed)
                     {
-                        log.Add($"Metadaten aktualisiert: {path}");
+                        log.Add(F("Metadaten aktualisiert: {0}", "Metadata updated: {0}", path));
                         updated++;
                         changed = true;
                     }
@@ -212,7 +212,7 @@ public static class ExportService
                         }
 
                         RemoveEmptyFolders(root, Path.GetDirectoryName(earlier)!);
-                        log.Add($"Alte Kopie entfernt: {Path.GetRelativePath(root, earlier).Replace(Path.DirectorySeparatorChar, '/')}");
+                        log.Add(F("Alte Kopie entfernt: {0}", "Old copy removed: {0}", Path.GetRelativePath(root, earlier).Replace(Path.DirectorySeparatorChar, '/')));
                     }
 
                     if (!changed)
@@ -236,7 +236,7 @@ public static class ExportService
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BusinessException or Platform.StorageException)
                 {
                     failed.Add($"{document.DisplayTitle}: {ex.Message}");
-                    log.Add($"Fehler: {document.DisplayTitle}: {ex.Message}");
+                    log.Add(F("Fehler: {0}: {1}", "Error: {0}: {1}", document.DisplayTitle, ex.Message));
                     Log.Warning($"Export of {document.Path} to {root}: {ex.Message}");
                 }
             }
@@ -262,7 +262,7 @@ public static class ExportService
 
         if (unchanged > 0)
         {
-            log.Add(unchanged == 1 ? "1 Dokument unverändert." : $"{unchanged} Dokumente unverändert.");
+            log.Add(unchanged == 1 ? T("1 Dokument unverändert.", "1 document unchanged.") : F("{0} Dokumente unverändert.", "{0} documents unchanged.", unchanged));
         }
 
         return new ExportResult(copied, moved, updated, unchanged, failed, log);
