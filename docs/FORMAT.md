@@ -16,6 +16,7 @@ Familienablage/
 └── .thixpaper/
     ├── library.json                                 id, name, format version, created by
     ├── catalog.json                                 correspondents, document types, tags, projects
+    ├── number-ranges.json                          number ranges of the archive numbers (letters, name, digits)
     ├── searches/<id>.json                           saved searches
     ├── journal/<device>.jsonl                       what each computer changed, one line per change (each writes only its own file)
     ├── cache/<xx>/<sha256>.png                      thumbnails, by the content of the file (shared by every computer)
@@ -41,6 +42,7 @@ location MatPaper can read (with "write metadata files" on), and a MatPaper stor
   "originalFileName": "Stromabrechnung 2025.pdf",
   "contentHash": "9f2c…",
   "archiveSerialNumber": 1,
+  "archiveNumberPrefix": "ASN",
   "isEInvoice": false,
   "grossAmount": 1424.50,
   "currency": "EUR",
@@ -51,6 +53,8 @@ location MatPaper can read (with "write metadata files" on), and a MatPaper stor
 
 - Correspondent, type, project and tags are **names**, never ids – the file means the same in any library and any MatPaper.
 - `reviewed: false` – the document waits in the inbox. Taking it over sets `true` and files it by the template.
+- `archiveSerialNumber` counts in the number range with the letters `archiveNumberPrefix`: ASN 1 and RE 1 are two papers. A file with a number and
+  without letters (from before there were several ranges) means `ASN`.
 - `contentHash` is the SHA-256 of the file (lowercase hex), MatPaper's duplicate check.
 - Properties MatPaper does not know (a newer MatPaper's `sellerIban`, `buyerReference` …) are **kept** when MatPaper writes the file.
 - A file is written atomically (a temporary file, then a move). A file without metadata (found by a scan) is shown in the inbox; MatPaper
@@ -67,7 +71,7 @@ Where a taken-over document goes, per library (MatPaper's tokens and German word
 | `{DocumentType}` | the name | `Ohne Typ` |
 | `{Title}` | the title (else the original file name) | `Ohne Titel` |
 | `{Ext}` | `.pdf` … (lowercase) | – |
-| `{Asn}` | `ASN00017` | empty |
+| `{Asn}` | `ASN00017`, `RE00017` (the letters and digits of the number range) | empty |
 | `{Id}` `{Token}` | the first 8 hex digits / the whole token | empty |
 
 Default: `{Correspondent}/{Year}/{DocumentType}/{Date} {Title}{Ext}`. A taken name gets ` (2)`. A filed document that lies where the template put
@@ -89,6 +93,19 @@ empty go (with what a system leaves in them: `.DS_Store`, `Thumbs.db`, `@eaDir` 
 name used by a document but missing here is listed all the same. A new library starts with MatPaper's document types. The last writer wins (the
 file is small and changed rarely); a journal line tells the others to read it again.
 
+## number-ranges.json
+
+```json
+{
+  "version": 1,
+  "ranges": [ { "prefix": "ASN", "name": "", "digits": 5 }, { "prefix": "RE", "name": "Rechnungen", "digits": 5 } ]
+}
+```
+
+The first range is the default one. `prefix`: 1 to 8 plain letters, compared without case. Without the file there is the one range `ASN`; letters
+a document carries but the file does not list count as a range all the same. A file of its own because an older program writes `catalog.json` whole
+and would drop it. Letters that documents use are not changed (they are on the labels). The last writer wins, as with the catalog.
+
 ## The journal
 
 Each computer appends lines to `journal/<its device id>.jsonl` – never to another computer's file (a share has no locks one can trust):
@@ -97,7 +114,7 @@ Each computer appends lines to `journal/<its device id>.jsonl` – never to anot
 {"t":"2026-12-05T14:32:00+01:00","c":"Moved","p":"Telefonica Nord/2026/Rechnung/2026-12-05 Mobilfunk Dezember.pdf","f":"Eingang/Scan_20261205_0001.pdf","d":"ANNA-PC"}
 ```
 
-Changes: `Document` (its metadata), `Added`, `Moved` (`f` = from), `Trashed`, `Restored`, `Catalog`, `Search`. The others read the lines they have
+Changes: `Document` (its metadata), `Added`, `Moved` (`f` = from), `Trashed`, `Restored`, `Catalog` (also the number ranges), `Search`. The others read the lines they have
 not read yet every few seconds and look at those files again; the files are the truth, the journal only says where to look. A full scan every
 15 minutes finds what came without a line (a file copied in with Explorer). Files a scanner drops into `Eingang/` are picked up at every look.
 

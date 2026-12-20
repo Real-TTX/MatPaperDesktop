@@ -15,6 +15,9 @@ public sealed record AppSettings
 
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
 
+    /// <summary>The language of the program: <c>de</c>, <c>en</c> or null (the system decides). It takes effect at the next start (MatDesktop's MatLanguage).</summary>
+    public string? Language { get; init; }
+
     /// <summary>
     /// "Anwendung ins Tray minimieren" (installer.json, Einstellungen › Allgemein): on, the icon in the tray (macOS: the menu bar, in the Dock
     /// only while the window is open) and closing the window only hides it; off, no tray icon, closing the window ends MatPaper and a start

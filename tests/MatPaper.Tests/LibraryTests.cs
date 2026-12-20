@@ -1,5 +1,6 @@
 using MatPaper.Core.Business;
 using MatPaper.Core.Files;
+using MatPaper.Core.Infrastructure;
 using MatPaper.Core.Models;
 using MatPaper.Core.Sources;
 
@@ -161,6 +162,67 @@ public sealed class LibraryTests : IDisposable
         Assert.DoesNotContain(DocumentService.Query(new DocumentQuery { PageSize = 100 }).Items, document => document.DisplayTitle == "Kontoauszug Oktober");
         Assert.Equal("Eingang/Scan_neu.pdf", TestData.Document("Scan_neu").Path);
         Assert.Equal(["Versicherung"], TestData.Document("Hausrat Versicherungsschein").Meta.Tags);
+    }
+
+    [Fact]
+    public async Task Number_ranges_count_for_themselves_on_every_computer()
+    {
+        var nas = _data.Samples("NAS");
+        await TestData.OpenFolderAsync(nas);
+        Assert.Equal([new NumberRange("ASN")], NumberRangeService.List());
+        Assert.Equal("ASN 00013", (await DocumentService.NextArchiveNumberAsync()).Text); // twelve letters are filed
+
+        await NumberRangeService.SaveAsync([new NumberRange("ASN", "Haushalt"), new NumberRange("RE", "Rechnungen", 4)]);
+        Assert.Equal("RE 0001", (await DocumentService.NextArchiveNumberAsync("RE")).Text);
+        var strom = TestData.Document("Stromabrechnung 2025");
+        var input = new DocumentInput { Id = strom.Id, Title = strom.Meta.Title, Date = strom.Meta.Date, Correspondent = strom.Meta.Correspondent, DocumentType = "Rechnung", ArchiveSerialNumber = 5, ArchiveNumberPrefix = "RE" };
+        await DocumentService.SaveAsync(input);
+        LibraryService.Close();
+
+        // another computer reads the ranges and the letters of the document
+        _data.UseComputer("ben-pc");
+        await TestData.OpenFolderAsync(nas);
+        Assert.Equal(["ASN – Haushalt", "RE – Rechnungen"], NumberRangeService.List().Select(range => range.ListText()));
+        Assert.Equal("RE", TestData.Document("Stromabrechnung 2025").Meta.ArchiveNumberPrefix);
+        Assert.Equal("RE 0006", (await DocumentService.NextArchiveNumberAsync("RE")).Text);
+
+        // the search knows the label as well as the bare number
+        static IEnumerable<string> Found(string text) => DocumentService.Query(new DocumentQuery { Filter = new DocumentFilter { Text = text } }).Items.Select(document => document.DisplayTitle);
+        Assert.Equal(["Stromabrechnung 2025"], Found("RE 0005"));
+        Assert.Equal(["Stromabrechnung 2025"], Found("re5"));
+        Assert.DoesNotContain("Stromabrechnung 2025", Found("ASN00005"));
+
+        // letters on labels stay
+        var used = await Assert.ThrowsAsync<BusinessException>(() => NumberRangeService.SaveAsync([new NumberRange("ASN"), new NumberRange("RG")]));
+        Assert.Equal(nameof(NumberRange), used.Field);
+        await Assert.ThrowsAsync<BusinessException>(() => NumberRangeService.SaveAsync([new NumberRange("ASN"), new NumberRange("RE"), new NumberRange("re")]));
+        await Assert.ThrowsAsync<BusinessException>(() => NumberRangeService.SaveAsync([new NumberRange("ASN"), new NumberRange("RE"), new NumberRange("R2")]));
+
+        // the file lost: the letters of the documents are still there
+        File.Delete(LibraryLayout.NumberRangesFile(nas));
+        await LibraryService.ScanAsync();
+        Assert.Equal(["ASN", "RE"], NumberRangeService.List().Select(range => range.Prefix));
+    }
+
+    [Fact]
+    public async Task An_index_from_before_the_number_ranges_reads_the_letters_at_the_next_scan()
+    {
+        var root = _data.Samples();
+        var library = await TestData.OpenFolderAsync(root);
+        LibraryService.Close();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        using (var old = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(AppPaths.LibraryDirectory(library.Id), "index.db")};Pooling=False"))
+        {
+            old.Open();
+            using var command = old.CreateCommand();
+            command.CommandText = "ALTER TABLE Document DROP COLUMN ArchiveNumberPrefix; PRAGMA user_version = 2;";
+            command.ExecuteNonQuery();
+        }
+
+        await LibraryService.OpenAsync(library.Id);
+        await LibraryService.ScanAsync();
+        Assert.Equal("ASN", TestData.Document("Stromabrechnung 2025").Meta.ArchiveNumberPrefix);
+        Assert.Equal(15, DocumentService.Count(DocumentScope.All));
     }
 
     [Fact]

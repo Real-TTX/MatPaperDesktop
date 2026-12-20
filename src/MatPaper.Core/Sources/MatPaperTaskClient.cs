@@ -15,7 +15,7 @@ namespace MatPaper.Core.Sources;
 /// <c>""</c> for the request as a whole).
 /// </summary>
 internal sealed class MatPaperTaskRefusal(HttpStatusCode status, IReadOnlyDictionary<string, string> errors)
-    : Exception(errors.Count > 0 ? string.Join(" ", errors.Values) : $"Der MatPaper-Server hat die Anfrage abgelehnt ({(int)status}).")
+    : Exception(errors.Count > 0 ? string.Join(" ", errors.Values) : F("Der MatPaper-Server hat die Anfrage abgelehnt ({0}).", "The MatPaper server refused the request ({0}).", (int)status))
 {
     public HttpStatusCode Status { get; } = status;
 
@@ -44,7 +44,7 @@ internal sealed class MatPaperTaskClient : IDisposable
             Timeout = TimeSpan.FromMinutes(2),
         };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"{AppInfo.ProductName}/{AppInfo.Version}");
-        http.DefaultRequestHeaders.AcceptLanguage.ParseAdd("de");
+        http.DefaultRequestHeaders.AcceptLanguage.ParseAdd(T("de", "en"));
         if (!string.IsNullOrEmpty(apiKey))
         {
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
@@ -261,11 +261,11 @@ internal sealed class MatPaperTaskClient : IDisposable
         try
         {
             return JsonSerializer.Deserialize<T>(await response.Content.ReadAsStringAsync(cancellationToken), Json)
-                   ?? throw new StorageException(StorageErrorKind.Unknown, "Der MatPaper-Server hat eine leere Antwort geschickt.");
+                   ?? throw new StorageException(StorageErrorKind.Unknown, CoreLanguage.T("Der MatPaper-Server hat eine leere Antwort geschickt.", "The MatPaper server sent an empty answer."));
         }
         catch (JsonException ex)
         {
-            throw new StorageException(StorageErrorKind.Unknown, "Der MatPaper-Server hat eine unlesbare Antwort geschickt.", ex);
+            throw new StorageException(StorageErrorKind.Unknown, CoreLanguage.T("Der MatPaper-Server hat eine unlesbare Antwort geschickt.", "The MatPaper server sent an unreadable answer."), ex);
         }
     }
 
@@ -284,11 +284,11 @@ internal sealed class MatPaperTaskClient : IDisposable
         }
         catch (HttpRequestException ex)
         {
-            throw new StorageException(StorageErrorKind.Unreachable, $"Der MatPaper-Server ist nicht erreichbar ({_http.BaseAddress?.Host}).", ex);
+            throw new StorageException(StorageErrorKind.Unreachable, F("Der MatPaper-Server ist nicht erreichbar ({0}).", "The MatPaper server can’t be reached ({0}).", _http.BaseAddress?.Host), ex);
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new StorageException(StorageErrorKind.Unreachable, "Der MatPaper-Server antwortet nicht.", ex);
+            throw new StorageException(StorageErrorKind.Unreachable, T("Der MatPaper-Server antwortet nicht.", "The MatPaper server isn’t responding."), ex);
         }
 
         if (response.IsSuccessStatusCode)

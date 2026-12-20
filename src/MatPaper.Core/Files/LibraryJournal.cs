@@ -22,7 +22,7 @@ public enum JournalChange
     /// <summary>A document came back from the trash.</summary>
     Restored,
 
-    /// <summary>The catalog (correspondents, types, tags, projects) changed.</summary>
+    /// <summary>The catalog (correspondents, types, tags, projects) or the number ranges changed (<see cref="JournalEntry.Path"/> = the file).</summary>
     Catalog,
 
     /// <summary>A saved search changed (<see cref="JournalEntry.Path"/> = its id).</summary>

@@ -24,6 +24,9 @@ public sealed record DocumentInput
 
     public long? ArchiveSerialNumber { get; init; }
 
+    /// <summary>The letters of the number range (null: the one the document has, else the default one).</summary>
+    public string? ArchiveNumberPrefix { get; init; }
+
     public string? InvoiceNumber { get; init; }
 
     public decimal? NetAmount { get; init; }
@@ -104,7 +107,7 @@ public static class DocumentService
     public static async Task<string> GetLocalFileAsync(long id, CancellationToken cancellationToken = default)
     {
         var session = LibraryService.RequireSession();
-        var document = session.Index.Find(id) ?? throw new BusinessException("Dieses Dokument gibt es nicht mehr.");
+        var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         try
         {
             return await session.Source.GetLocalFileAsync(document, cancellationToken);
@@ -125,7 +128,7 @@ public static class DocumentService
         }
 
         var meta = ToMeta(document, input);
-        return Files.PathTemplate.Build(session.Library.PathTemplate, meta, meta.Date ?? document.EffectiveDate, document.FileName);
+        return Files.PathTemplate.Build(session.Library.PathTemplate, meta, meta.Date ?? document.EffectiveDate, document.FileName, NumberRangeService.ListOf(session));
     }
 
     /// <summary>Saves what a person entered (checked here, whatever the form allowed) and returns the document as it is now.</summary>
@@ -133,12 +136,12 @@ public static class DocumentService
     {
         var session = LibraryService.RequireSession();
         session.EnsureWritable();
-        var document = session.Index.Find(input.Id) ?? throw new BusinessException("Dieses Dokument gibt es nicht mehr.");
+        var document = session.Index.Find(input.Id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         Validate(input);
         var meta = ToMeta(document, input);
         if (!session.Source.CanChangeFiling && !FilingUnchanged(document.Meta, meta))
         {
-            throw new BusinessException("Titel, Datum, Korrespondent, Typ und Projekt werden bei dieser Version des MatPaper-Servers dort im Browser geändert.");
+            throw new BusinessException(T("Titel, Datum, Korrespondent, Typ und Projekt werden bei dieser Version des MatPaper-Servers dort im Browser geändert.", "With this version of the MatPaper server, title, date, correspondent, type and project are changed there in the browser."));
         }
 
         EnsureEditable(document);
@@ -160,7 +163,7 @@ public static class DocumentService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                throw new BusinessException($"„{document.FileName}“ ließ sich nicht speichern: {ex.Message}");
+                throw new BusinessException(F("„{0}“ ließ sich nicht speichern: {1}", "“{0}” couldn’t be saved: {1}", document.FileName, ex.Message));
             }
         }, cancellationToken);
         LibraryService.RaiseChanged();
@@ -174,7 +177,7 @@ public static class DocumentService
         session.EnsureWritable();
         if (!session.Source.CanChangeFiling)
         {
-            throw new BusinessException("Dokumente werden bei dieser Version des MatPaper-Servers dort im Browser aus dem Eingang übernommen.");
+            throw new BusinessException(T("Dokumente werden bei dieser Version des MatPaper-Servers dort im Browser aus dem Eingang übernommen.", "With this version of the MatPaper server, documents are taken over from the inbox there in the browser."));
         }
 
         var waiting = session.Index.FindMany(ids).Where(document => !document.Meta.Reviewed).ToList();
@@ -204,7 +207,7 @@ public static class DocumentService
         session.EnsureWritable();
         if (!session.Source.HasLibraryInbox)
         {
-            throw new BusinessException("Diese Bibliothek kennt keine ignorierten Dokumente.");
+            throw new BusinessException(T("Diese Bibliothek kennt keine ignorierten Dokumente.", "This library has no ignored documents."));
         }
 
         var documents = session.Index.FindMany(ids).Where(document => ignored ? !document.Meta.Reviewed && !document.IsIgnored : document.IsIgnored).ToList();
@@ -232,7 +235,7 @@ public static class DocumentService
         {
             if (document.Remote?.Processing != DocumentProcessing.Deferred)
             {
-                throw new BusinessException("Die Texterkennung läuft schon oder ist fertig.");
+                throw new BusinessException(T("Die Texterkennung läuft schon oder ist fertig.", "Text recognition is already running or done."));
             }
 
             return session.Source.StartRecognitionAsync(session.Index, document, cancellationToken);
@@ -305,7 +308,7 @@ public static class DocumentService
             var end = new DateTimeOffset(day.ToDateTime(new TimeOnly(23, 59, 59)), AppClock.Now.Offset);
             if (end <= AppClock.Now)
             {
-                throw new BusinessException("Der Link muss nach heute ablaufen (oder gar nicht).", "Expires");
+                throw new BusinessException(T("Der Link muss nach heute ablaufen (oder gar nicht).", "The link must expire after today (or never)."), "Expires");
             }
 
             until = end;
@@ -335,18 +338,18 @@ public static class DocumentService
         }
     }
 
-    /// <summary>The next free archive number of the library ("Nächste freie Nummer").</summary>
-    public static async Task<ArchiveNumber> NextArchiveNumberAsync(CancellationToken cancellationToken = default)
+    /// <summary>The next free archive number of a number range ("Nächste freie Nummer"; without letters of the default range).</summary>
+    public static async Task<ArchiveNumber> NextArchiveNumberAsync(string? prefix = null, CancellationToken cancellationToken = default)
     {
         var session = LibraryService.RequireSession();
         if (!session.Source.HasArchiveNumbers)
         {
-            throw new BusinessException("Archivnummern sind in dieser Bibliothek ausgeschaltet.", nameof(DocumentInput.ArchiveSerialNumber));
+            throw new BusinessException(T("Archivnummern sind in dieser Bibliothek ausgeschaltet.", "Archive numbers are turned off in this library."), nameof(DocumentInput.ArchiveSerialNumber));
         }
 
         try
         {
-            return await session.Source.NextArchiveNumberAsync(session.Index, cancellationToken);
+            return await session.Source.NextArchiveNumberAsync(session.Index, NumberRange.Of(NumberRangeService.ListOf(session), prefix), cancellationToken);
         }
         catch (Platform.StorageException ex)
         {
@@ -358,10 +361,10 @@ public static class DocumentService
     public static async Task SaveEInvoiceXmlAsync(long id, string targetPath, CancellationToken cancellationToken = default)
     {
         var session = LibraryService.RequireSession();
-        var document = session.Index.Find(id) ?? throw new BusinessException("Dieses Dokument gibt es nicht mehr.");
+        var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         if (document.Remote?.HasXml != true)
         {
-            throw new BusinessException("Zu diesem Dokument gibt es keine E-Rechnung als XML.");
+            throw new BusinessException(T("Zu diesem Dokument gibt es keine E-Rechnung als XML.", "This document has no e-invoice as XML."));
         }
 
         try
@@ -374,7 +377,7 @@ public static class DocumentService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new BusinessException($"Die Datei ließ sich nicht speichern: {ex.Message}");
+            throw new BusinessException(F("Die Datei ließ sich nicht speichern: {0}", "The file couldn’t be saved: {0}", ex.Message));
         }
     }
 
@@ -384,13 +387,13 @@ public static class DocumentService
         session.EnsureWritable();
         if (!session.Source.CanShare)
         {
-            throw new BusinessException("Diese Bibliothek kennt keine öffentlichen Links.");
+            throw new BusinessException(T("Diese Bibliothek kennt keine öffentlichen Links.", "This library has no public links."));
         }
 
-        var document = session.Index.Find(id) ?? throw new BusinessException("Dieses Dokument gibt es nicht mehr.");
+        var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         if (!document.IsOwner)
         {
-            throw new BusinessException("Teilen darf nur, wem das Dokument gehört, oder ein Administrator.");
+            throw new BusinessException(T("Teilen darf nur, wem das Dokument gehört, oder ein Administrator.", "Only the document’s owner or an administrator can share it."));
         }
 
         return (session, document);
@@ -402,10 +405,10 @@ public static class DocumentService
         session.EnsureWritable();
         if (!session.Source.HasLibraryInbox)
         {
-            throw new BusinessException("Diese Bibliothek macht das nicht selbst.");
+            throw new BusinessException(T("Diese Bibliothek macht das nicht selbst.", "This library doesn’t do that itself."));
         }
 
-        var document = session.Index.Find(id) ?? throw new BusinessException("Dieses Dokument gibt es nicht mehr.");
+        var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         EnsureEditable(document);
         var changed = await session.OneByOneAsync(async () =>
         {
@@ -428,7 +431,7 @@ public static class DocumentService
     {
         if (!document.CanEdit)
         {
-            throw new BusinessException($"„{document.DisplayTitle}“ darfst du in MatPaper nur ansehen.");
+            throw new BusinessException(F("„{0}“ darfst du in MatPaper nur ansehen.", "You can only view “{0}” in MatPaper.", document.DisplayTitle));
         }
     }
 
@@ -437,12 +440,12 @@ public static class DocumentService
     {
         if (document.IsIgnored)
         {
-            throw new BusinessException("Ein ignoriertes Dokument holst du erst in den Eingang zurück („Wiederherstellen“).");
+            throw new BusinessException(T("Ein ignoriertes Dokument holst du erst in den Eingang zurück („Wiederherstellen“).", "First bring an ignored document back to the inbox (“Restore”)."));
         }
 
         if (document.Remote?.IsBeingRead == true)
         {
-            throw new BusinessException("Der MatPaper-Server liest den Text noch – übernehmen lässt es sich, sobald er gelesen ist.");
+            throw new BusinessException(T("Der MatPaper-Server liest den Text noch – übernehmen lässt es sich, sobald er gelesen ist.", "The MatPaper server is still reading the text – you can take it over once it’s read."));
         }
     }
 
@@ -451,7 +454,7 @@ public static class DocumentService
     {
         if (documents.FirstOrDefault(document => !document.IsOwner) is { } other)
         {
-            throw new BusinessException($"„{other.DisplayTitle}“ löscht in MatPaper nur, wem es gehört, oder ein Administrator.");
+            throw new BusinessException(F("„{0}“ löscht in MatPaper nur, wem es gehört, oder ein Administrator.", "In MatPaper, only its owner or an administrator can delete “{0}”.", other.DisplayTitle));
         }
     }
 
@@ -461,7 +464,7 @@ public static class DocumentService
         if (session.Source.ProjectsMustExist && meta.Project is { } project && !project.Equals(document.Meta.Project, StringComparison.CurrentCultureIgnoreCase) &&
             !session.Catalog.Projects.Any(entry => entry.Name.Equals(project, StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new BusinessException($"Das Projekt „{project}“ gibt es in MatPaper nicht – wähle ein vorhandenes (MatPaper legt Projekte nicht über ein Dokument an).",
+            throw new BusinessException(F("Das Projekt „{0}“ gibt es in MatPaper nicht – wähle ein vorhandenes (MatPaper legt Projekte nicht über ein Dokument an).", "The project “{0}” doesn’t exist in MatPaper – choose an existing one (MatPaper doesn’t create projects through a document).", project),
                 nameof(DocumentInput.Project));
         }
 
@@ -469,7 +472,7 @@ public static class DocumentService
             !type.Equals(document.Meta.DocumentType, StringComparison.CurrentCultureIgnoreCase) &&
             !session.Catalog.DocumentTypes.Any(entry => entry.Name.Equals(type, StringComparison.CurrentCultureIgnoreCase)))
         {
-            throw new BusinessException($"Den Dokumenttyp „{type}“ gibt es nicht – neue Typen legt in MatPaper ein Administrator an.", nameof(DocumentInput.DocumentType));
+            throw new BusinessException(F("Den Dokumenttyp „{0}“ gibt es nicht – neue Typen legt in MatPaper ein Administrator an.", "The document type “{0}” doesn’t exist – in MatPaper, an administrator creates new types.", type), nameof(DocumentInput.DocumentType));
         }
     }
 
@@ -481,7 +484,7 @@ public static class DocumentService
         tag = tag.Trim();
         if (tag.Length == 0)
         {
-            throw new BusinessException("Wähle einen Tag.");
+            throw new BusinessException(T("Wähle einen Tag.", "Choose a tag."));
         }
 
         var chosen = session.Index.FindMany(ids);
@@ -515,7 +518,7 @@ public static class DocumentService
         AccessPolicy.EnsureDeleteAllowed();
         if (!session.Source.CanDelete)
         {
-            throw new BusinessException("Dokumente werden bei dieser Version des MatPaper-Servers dort im Browser gelöscht.");
+            throw new BusinessException(T("Dokumente werden bei dieser Version des MatPaper-Servers dort im Browser gelöscht.", "With this version of the MatPaper server, documents are deleted there in the browser."));
         }
 
         var documents = session.Index.FindMany(ids);
@@ -539,7 +542,7 @@ public static class DocumentService
         AccessPolicy.EnsureDeleteAllowed();
         if (!session.Source.CanBlock)
         {
-            throw new BusinessException("Diese Bibliothek kann Dokumente nicht sperren (der MatPaper-Server braucht dafür ein Update).");
+            throw new BusinessException(T("Diese Bibliothek kann Dokumente nicht sperren (der MatPaper-Server braucht dafür ein Update).", "This library can’t block documents (the MatPaper server needs an update for that)."));
         }
 
         var documents = session.Index.FindMany(ids);
@@ -578,7 +581,7 @@ public static class DocumentService
         session.EnsureWritable();
         if (!session.Source.CanManageBlocklist)
         {
-            throw new BusinessException("Die gesperrten Inhalte dieser Bibliothek verwaltet ein Administrator auf dem MatPaper-Server.");
+            throw new BusinessException(T("Die gesperrten Inhalte dieser Bibliothek verwaltet ein Administrator auf dem MatPaper-Server.", "The blocked content of this library is managed by an administrator on the MatPaper server."));
         }
 
         try
@@ -633,7 +636,7 @@ public static class DocumentService
         AccessPolicy.EnsureDeleteAllowed();
         if (!session.Source.CanEmptyTrash)
         {
-            throw new BusinessException("Der Papierkorb dieser Bibliothek lässt sich nicht leeren: der MatPaper-Server behält gelöschte Dokumente, bis jemand sie wiederherstellt.");
+            throw new BusinessException(T("Der Papierkorb dieser Bibliothek lässt sich nicht leeren: der MatPaper-Server behält gelöschte Dokumente, bis jemand sie wiederherstellt.", "The trash of this library can’t be emptied: the MatPaper server keeps deleted documents until someone restores them."));
         }
 
         await session.Source.EmptyTrashAsync(cancellationToken);
@@ -645,7 +648,7 @@ public static class DocumentService
     public static DocumentSuggestion Suggest(long id)
     {
         var session = LibraryService.RequireSession();
-        var document = session.Index.Find(id) ?? throw new BusinessException("Dieses Dokument gibt es nicht mehr.");
+        var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         if (session.Source.HasLibraryInbox)
         {
             return new DocumentSuggestion();
@@ -654,32 +657,40 @@ public static class DocumentService
         return Documents.DocumentAnalyzer.Suggest(session.Index.GetText(id), document.FileName, CatalogService.List(), DateOnly.FromDateTime(AppClock.Now.LocalDateTime));
     }
 
+    /// <summary>Amounts in a message: German as before, else the formats of the language in force.</summary>
+    private static CultureInfo AmountCulture => IsGerman ? CultureInfo.GetCultureInfo("de-DE") : CultureInfo.DefaultThreadCurrentCulture ?? CultureInfo.CurrentCulture;
+
     internal static void Validate(DocumentInput input)
     {
         if (input.Title.Trim().Length > 200)
         {
-            throw new BusinessException("Der Titel ist zu lang (höchstens 200 Zeichen).", nameof(DocumentInput.Title));
+            throw new BusinessException(T("Der Titel ist zu lang (höchstens 200 Zeichen).", "The title is too long (at most 200 characters)."), nameof(DocumentInput.Title));
         }
 
         if (input.Date is { Year: < 1800 or > 2200 })
         {
-            throw new BusinessException("Dieses Datum gibt es so nicht.", nameof(DocumentInput.Date));
+            throw new BusinessException(T("Dieses Datum gibt es so nicht.", "That date doesn’t exist."), nameof(DocumentInput.Date));
         }
 
         if (input.ArchiveSerialNumber is < 1)
         {
-            throw new BusinessException("Die Archivnummer ist eine Zahl ab 1.", nameof(DocumentInput.ArchiveSerialNumber));
+            throw new BusinessException(T("Die Archivnummer ist eine Zahl ab 1.", "The archive number is a number from 1 up."), nameof(DocumentInput.ArchiveSerialNumber));
+        }
+
+        if (input.ArchiveSerialNumber is not null && input.ArchiveNumberPrefix is { Length: > 0 } prefix && !NumberRangeService.List().Any(range => range.Is(prefix)))
+        {
+            throw new BusinessException(F("Den Nummernkreis {0} gibt es nicht.", "There is no number range {0}.", prefix), nameof(DocumentInput.ArchiveSerialNumber));
         }
 
         if (input.Currency is { Length: > 0 } currency && (currency.Trim().Length != 3 || !currency.Trim().All(char.IsAsciiLetter)))
         {
-            throw new BusinessException("Die Währung ist ein Code aus drei Buchstaben (EUR).", nameof(DocumentInput.Currency));
+            throw new BusinessException(T("Die Währung ist ein Code aus drei Buchstaben (EUR).", "The currency is a three-letter code (EUR)."), nameof(DocumentInput.Currency));
         }
 
         if (input.NetAmount is { } net && input.TaxAmount is { } tax && input.GrossAmount is { } gross && Math.Abs(net + tax - gross) > 0.01m)
         {
             throw new BusinessException(
-                $"Netto und Steuer ergeben {(net + tax).ToString("N2", CultureInfo.GetCultureInfo("de-DE"))}, nicht {gross.ToString("N2", CultureInfo.GetCultureInfo("de-DE"))}.",
+                F("Netto und Steuer ergeben {0}, nicht {1}.", "Net and tax add up to {0}, not {1}.", (net + tax).ToString("N2", AmountCulture), gross.ToString("N2", AmountCulture)),
                 nameof(DocumentInput.GrossAmount));
         }
 
@@ -687,7 +698,7 @@ public static class DocumentService
         {
             if (tag.Trim().Length is 0 or > 60)
             {
-                throw new BusinessException("Ein Tag hat 1 bis 60 Zeichen.", nameof(DocumentInput.Tags));
+                throw new BusinessException(T("Ein Tag hat 1 bis 60 Zeichen.", "A tag has 1 to 60 characters."), nameof(DocumentInput.Tags));
             }
         }
     }
@@ -723,6 +734,9 @@ public static class DocumentService
             Project = Clean(input.Project),
             Tags = [.. input.Tags.Select(tag => tag.Trim()).Where(tag => tag.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase)],
             ArchiveSerialNumber = input.ArchiveSerialNumber,
+            ArchiveNumberPrefix = input.ArchiveSerialNumber is null
+                ? null
+                : NumberRange.Of(NumberRangeService.List(), Clean(input.ArchiveNumberPrefix) ?? document.Meta.ArchiveNumberPrefix).Prefix,
             InvoiceNumber = Clean(input.InvoiceNumber),
             NetAmount = net,
             TaxAmount = tax,
@@ -735,5 +749,6 @@ public static class DocumentService
 
     private static bool FilingUnchanged(DocumentMeta before, DocumentMeta after) =>
         before.Title == after.Title && before.Date == after.Date && before.Correspondent == after.Correspondent && before.DocumentType == after.DocumentType &&
-        before.Project == after.Project && before.Reviewed == after.Reviewed && before.ArchiveSerialNumber == after.ArchiveSerialNumber;
+        before.Project == after.Project && before.Reviewed == after.Reviewed && before.ArchiveSerialNumber == after.ArchiveSerialNumber &&
+        before.ArchiveNumberPrefix == after.ArchiveNumberPrefix;
 }

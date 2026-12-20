@@ -13,7 +13,7 @@ contents `blocklist.json`) –
 in **MatPaper** (its `/api/v1`; the computer signs in **in the browser** – `device/start` gives a code, the person allows it on MatPaper's page
 `/Account/Apps/Link`, `device/poll` gives the computer its own key `mp_…`, listed in MatPaper under Konto → Verbundene Apps). New documents wait in `Eingang/` (the inbox) until someone takes them over.
 **MatCloud** (sibling repository `../MatCloud`, app id `paper`, contract 1.30.0) keeps the libraries the same on every
-device (never passwords or API keys), sends a document **by mail** – through MatPaper for a MatPaper library (`GET mail`, `POST documents/{id}/mail`, feature `mail`), else the cloud, else in the mail program – and keeps **backups** of a folder or NAS library. UI language German; code, comments and identifiers English.
+device (never passwords or API keys), sends a document **by mail** – through MatPaper for a MatPaper library (`GET mail`, `POST documents/{id}/mail`, feature `mail`), else the cloud, else in the mail program – and keeps **backups** of a folder or NAS library. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English.
 
 Stack: **.NET 10**, C#. Desktop: **Avalonia 11.3** with **MatDesktop** (the desktop toolkit of MatDesign), SQLite (Microsoft.Data.Sqlite, FTS5 for
 the full-text search), **PdfPig** (text layer, the sample PDFs), **PDFium** (bblanchon.PDFium.Win32/macOS, P/Invoke in `PdfRenderer`: pages and
@@ -56,14 +56,15 @@ thumbnails), **SkiaSharp 2.88** (images, PNG), text recognition: `Windows.Media.
   Tests never touch real data, the Keychain, the registry or LaunchAgents (`TestData`); the text recognition is off in tests
   (`TextRecognition.IsDisabledForTests`). `SampleDocuments` (Core) writes 15 made-up letters (12 filed, 3 in the inbox), a catalog with colours and two
   saved searches: tests, self test and snapshots use it (`SampleDocuments.CreateTasks`: three sample tasks with runs for the snapshots).
-- **Snapshots:** `dotnet run --project src/MatPaper -- --snapshot docs/images` draws every window headless (light, dark) from the sample library
+- **Snapshots:** `dotnet run --project src/MatPaper -- --snapshot docs/images [--language en]` draws every window headless (light, dark) from the sample library
   "Familienablage" (+ a NAS and a MatPaper library that stay closed) with pinned clock 05.12.2026 14:32, version 1.0.0, computer ANNA-PC. A new page:
   add it to `Snapshot.cs` (`ThemedPictures`).
 - `MatPaper.exe --self-test <report>` checks the published (trimmed) program (JSON, SQLite/FTS5, sidecars, PdfPig, PDFium, Skia, text and
   suggestions, token store, shortcuts, every window); CI runs it after every Windows publish.
+- **Texts: German and English.** Every text a person reads is a pair, German first: `T("Speichern", "Save")` / `F("{0} Dokumente", "{0} documents", n)` in `src/MatPaper` (global static using of `MatDesktop.MatLanguage`; `MatLanguage.T` in a generic class with a type parameter `T`), the same in `src/MatPaper.Core` (`CoreLanguage`), `{mat:T Speichern, Save}` in AXAML. `App.ApplyLanguage` (in `App.Initialize`, from `AppSettings.Language`; `App.LanguageForTests` first) sets the cultures of the process; `Program.Main` starts with `MatRestart.WaitForPrevious`. Data stays as it is: the folders and files of a library (the template's `Unsortiert`, `Ohne Typ`, `Ohne Titel`, `Eingang/`, `Importiert`), sidecars, journal lines, the catalog's names (also the default types), `dokumente.csv`, the sample documents. `MatPaperTaskClient` asks MatPaper in the program's language (Accept-Language). The date fields (`DateBox`) take TT.MM.JJJJ in both languages. Never change the German text of a pair without the tests (they read German: `GermanTexts` pins it in both test projects; `MATPAPER_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner – run the tests once with it before a push); `LanguageTests` opens every page and form in English and fails for a German word. Snapshots: `--language en` draws them in English (German without it); the self test runs in German.
 - **The MatCloud contract** (`src/MatPaper.Core/MatCloud/`) is a COPY: never edit it here. Change it in MatCloud and copy it again with
   `node ../MatCloud/tools/contract-copy.js src/MatPaper.Core`. Sync collection: `libraries`.
-- **MatDesktop** (`src/MatPaper/MatDesktop/`) is a COPY from MatDesign (0.5.1): never edit it here (the sidebar is our own `Controls/DocumentSidebar` built
+- **MatDesktop** (`src/MatPaper/MatDesktop/`) is a COPY from MatDesign (0.6.1): never edit it here (the sidebar is our own `Controls/DocumentSidebar` built
   from `MatNavItem`s with numbers and colour dots laid over them).
   The macOS menu of the program is MatDesktop's (`DisableDefaultApplicationMenuItems = true` in the MacOSPlatformOptions of `Program.BuildAvaloniaApp` – not `UseMatAppMenu()`: Avalonia keeps only the last options of a type –, `MatAppMenu.Install` in `App.Initialize`):
   "Über MatPaper" opens the About page, "Einstellungen …" (⌘,) the settings page – both bring the main window to the front first –, "MatPaper beenden" (⌘Q) the end of the tray's "Beenden".
@@ -82,7 +83,7 @@ src/MatPaper.Core     (no UI) models, business layer (static classes), library f
   MatCloud/            COPY of MatCloud's contract 1.30.0 (CloudApps.Paper, general sync, sign-in, CloudHandoff, Mail/, Backups/)
   Models/              Document (DocumentMeta, DocumentRecord, CatalogKind/CatalogEntry, DocumentScope/Sort/Filter/Query, DocumentResults,
                        SavedSearch, AmountTotal, DocumentSuggestion), ServerFacts (DocumentViews, DocumentProcessing, RemoteFacts – MatPaper's
-                       facts of a document –, StorageLocation, InboxProposals, ShareLink, ArchiveNumber), Library, Trash (TrashEntry, ScanResult, WorkProgress, ImportResult),
+                       facts of a document –, StorageLocation, InboxProposals, ShareLink, ArchiveNumber), NumberRange (letters, name, digits; Of, ParseLabel), Library, Trash (TrashEntry, ScanResult, WorkProgress, ImportResult),
                        LibraryTask (LibraryTaskKind, TaskSchedule with NextRun, ImportTaskSettings, ExportTaskSettings + ExportSelection, LibraryTaskRun,
                        ExportResult, FolderImportResult), MatPaperTasks (MatPaper's import rules + sources, groups, export tasks, runs, connections,
                        storage locations, test/browse/preview answers, MatPaperTaskAccess, MatPaperTaskChoices – the same records go back as bodies;
@@ -90,7 +91,7 @@ src/MatPaper.Core     (no UI) models, business layer (static classes), library f
                        AppSettings, SyncState, InstallerConfig, BusinessException
   Files/               the format: LibraryLayout (paths, Eingang), DocumentSidecar (MatPaper's .matpaper.json, foreign properties kept),
                        PathTemplate (MatPaper's template), DocumentFormats, ContentHash (SHA-256), LibraryJournal (own file per device),
-                       LibraryFiles (manifest, catalog.json, searches)
+                       LibraryFiles (manifest, catalog.json, number-ranges.json, searches)
   Documents/           PdfRenderer (PDFium P/Invoke, one lock), DocumentReader (pages + text: PdfPig, OCR for pages with almost no text,
                        images, plain text; thumbnails), TextRecognition (Windows.Media.Ocr / Tesseract), DocumentAnalyzer (date, correspondent
                        by its match words, type, amount, invoice number, title; MatPaper's default types)
@@ -112,7 +113,7 @@ src/MatPaper.Core     (no UI) models, business layer (static classes), library f
                        MatPaperTaskClient (`/api/v1/tasks/…` of an administrator: own HttpClient through MatPaperClient.HandlerForTests, bodies with ids and
                        JSON null, a secret only when typed, a refusal = MatPaperTaskRefusal with every dotted field)
   Infrastructure/      AppStore (matpaper.db: libraries, sync state), DocumentIndex (index.db per library: documents, tags, FTS5 text – a cache; schema 2
-                       adds Views and Remote for MatPaper, migrated from 1; the scopes follow MatPaper's lists, DocumentScope.Ignored),
+                       adds Views and Remote for MatPaper, 3 ArchiveNumberPrefix (files with a number are read again), migrated; the scopes follow MatPaper's lists, DocumentScope.Ignored),
                        AppPaths, AppInfo, SettingsStore, TokenStore (DPAPI / Keychain), CloudClient, Log, ProblemReports, TaskStore (tasks.json,
                        task-runs.json in the data folder of this computer, the last 50 runs per task)
   Platform/            NetworkShares (SMB connect on Windows, mount on macOS), StorageException, FileSystemActions, Windows/, Mac/
@@ -121,10 +122,12 @@ src/MatPaper.Core     (no UI) models, business layer (static classes), library f
                        validation – two of net/tax/gross give the third –, review, tags, trash, BlockAsync/ListBlockedAsync/ReleaseBlockedAsync – "Löschen und
                        sperren": FolderSource keeps the hashes in blocklist.json, ImportService and the inbox folder leave a blocked content out –, WebUrl of a document;
                        MatPaper: canEdit/isOwner checked, no taking over while it reads, SetIgnoredAsync, AnalyzeAsync, StartRecognitionAsync, GetProposalsAsync,
-                       ListStorageLocationsAsync, share links, NextArchiveNumberAsync – a folder library: highest + 1 –, SaveEInvoiceXmlAsync, an unknown project
+                       ListStorageLocationsAsync, share links, NextArchiveNumberAsync(prefix) – a folder library: highest of the range + 1 –, SaveEInvoiceXmlAsync, an unknown project
                        or a new type of somebody who is no administrator refused at the field), CatalogService (names: catalog.json ∪ names in use;
                        a rename or delete goes into every document; MatPaper with `names`: its own lists with e-mail/phone/address/common, through its API,
-                       CanEditKind/CanEditEntry), SearchService, ImportService (files and folders into the inbox, duplicates by
+                       CanEditKind/CanEditEntry), NumberRangeService (the number ranges of the archive numbers: a folder library's number-ranges.json ∪ letters in use, changed in
+                       LibraryForm › Archivnummern; MatPaper's from /me `archiveNumbers.ranges` with the feature `number-ranges`, changed there; letters in use stay),
+                       SearchService, ImportService (files and folders into the inbox, duplicates by
                        hash; TakeFolderAsync: the folder of an import task with its pattern and defaults → "Importiert" or deleted), ExportService (documents
                        into a folder outside the library by a template, sidecars, dokumente.csv, the target's manifest .thixpaper-export.json: only new or
                        changed files, a renamed document moves its copy), TaskService (the tasks of this computer: CRUD with validation, RunAsync one at a
@@ -152,7 +155,7 @@ src/MatPaper          the app (Avalonia): App (start, single instance, setup, tr
                        for a non-administrator; asks again every 3 s while something is busy) + MatPaperTaskForms (MatPaperForm base; rule form: Allgemein,
                        Quelle, Auswahl with Vorschau, Danach, Ablage, Verlauf; group form with Regeln up/down/take/release; export form backup/export;
                        connection form with "Im Browser verbinden" for OAuth); LibrariesPage + LibraryForm (In MatPaper öffnen); TrashPage + BlocklistPage (Gesperrte Inhalte); DeleteQuestions; SettingsPage – MatCloud › Sicherung nach MatCloud (daily, now, restore) –; AboutPage; DocumentPage › Datei › „Per Mail senden …“ = Dialogs/MailDialog),
-                       Controls/ (DocumentSidebar, DocumentImages, NameBox, TagEditor, DateBox, PageFrame, EntryList, DataTable, ListToolbar, Pager,
+                       Controls/ (DocumentSidebar, DocumentImages, NameBox, TagEditor, DateBox, PageFrame, NumberRangeEditor, EntryList, DataTable, ListToolbar, Pager,
                        ActionBar, FormFields with ShowErrors, MatPaperPickers: RefBox, TagChecks, CronBox, …), Dialogs/ (ChooseDialog, ConfirmDialog, FolderPicker, FilePicker,
                        BrowseDialog – MatPaper's folder, share and mailbox pickers), Tray/, Setup/, SelfTest, Snapshot,
                        TrayBehavior ("Anwendung ins Tray minimieren": AppSettings.MinimizeToTray, installer.json `minimizeToTray` – on by default,

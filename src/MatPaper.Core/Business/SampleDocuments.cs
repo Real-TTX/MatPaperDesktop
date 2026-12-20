@@ -100,6 +100,7 @@ public static class SampleDocuments
                 Reviewed = true,
                 OriginalFileName = $"{sample.Title}.pdf",
                 ArchiveSerialNumber = ++number,
+                ArchiveNumberPrefix = NumberRange.DefaultPrefix,
                 GrossAmount = sample.Gross,
                 Currency = sample.Gross is null ? null : "EUR",
             };

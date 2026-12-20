@@ -80,7 +80,7 @@ public static partial class PdfRenderer
             var page = FPDF_LoadPage(document.Handle, pageIndex);
             if (page == IntPtr.Zero)
             {
-                throw new InvalidDataException("Die Seite lässt sich nicht lesen.");
+                throw new InvalidDataException(T("Die Seite lässt sich nicht lesen.", "The page can’t be read."));
             }
 
             try
@@ -92,7 +92,7 @@ public static partial class PdfRenderer
                 var bitmap = FPDFBitmap_Create(width, height, 1);
                 if (bitmap == IntPtr.Zero)
                 {
-                    throw new InvalidDataException("Für die Seite ist nicht genug Speicher frei.");
+                    throw new InvalidDataException(T("Für die Seite ist nicht genug Speicher frei.", "There isn’t enough free memory for the page."));
                 }
 
                 try
@@ -130,7 +130,7 @@ public static partial class PdfRenderer
         {
             var error = FPDF_GetLastError();
             pinned.Free();
-            throw new InvalidDataException(error == 4 ? "Das PDF ist mit einem Passwort geschützt." : "Das PDF lässt sich nicht lesen.");
+            throw new InvalidDataException(error == 4 ? T("Das PDF ist mit einem Passwort geschützt.", "The PDF is protected with a password.") : T("Das PDF lässt sich nicht lesen.", "The PDF can’t be read."));
         }
 
         return new PdfHandle(document, pinned);

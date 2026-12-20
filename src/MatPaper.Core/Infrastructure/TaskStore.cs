@@ -100,7 +100,7 @@ internal static class TaskStore
 
     private static IReadOnlyList<string> Shorten(IReadOnlyList<string> log) => log.Count <= LogLinesKept
         ? log
-        : [.. log.Take(LogLinesKept - 51), $"… {log.Count - LogLinesKept + 1} Zeilen ausgelassen …", .. log.TakeLast(50)];
+        : [.. log.Take(LogLinesKept - 51), F("… {0} Zeilen ausgelassen …", "… {0} lines left out …", log.Count - LogLinesKept + 1), .. log.TakeLast(50)];
 
     private sealed record TasksFileContent
     {

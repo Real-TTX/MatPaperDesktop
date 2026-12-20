@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -11,21 +12,22 @@ namespace MatPaper.Pages;
 /// <summary>The saved searches of the library: the table with what each one filters, the actions below (Zeigen, Neu, Bearbeiten, gap, Löschen).</summary>
 public sealed class SearchesPage : UserControl
 {
-    private readonly PageFrame _frame = new("Gespeicherte Suchen", "Eine Suche merkt sich Filter und Suchtext; sie steht im Menü und in der Bibliothek, also auf allen Computern.");
+    private readonly PageFrame _frame = new(T("Gespeicherte Suchen", "Saved searches"), T("Eine Suche merkt sich Filter und Suchtext; sie steht im Menü und in der Bibliothek, also auf allen Computern.",
+        "A search remembers filters and search text; it is in the menu and in the library, so on every computer."));
     private readonly EntryList<SavedSearch> _list;
-    private readonly Button _show = Ui.Button("eye", "Zeigen", "MatButton.Primary");
-    private readonly Button _add = Ui.Button("plus", "Neu");
-    private readonly Button _edit = Ui.Button("edit", "Bearbeiten");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly Button _show = Ui.Button("eye", T("Zeigen", "Show"), "MatButton.Primary");
+    private readonly Button _add = Ui.Button("plus", T("Neu", "New"));
+    private readonly Button _edit = Ui.Button("edit", T("Bearbeiten", "Edit"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
 
     public SearchesPage()
     {
-        _list = new EntryList<SavedSearch>("Suchen", "Gespeicherte Suchen", SearchService.List, (search, text) => EntryList<SavedSearch>.Has(search.Name, text), search => search.Id);
+        _list = new EntryList<SavedSearch>(T("Suchen", "Search"), T("Gespeicherte Suchen", "Saved searches"), SearchService.List, (search, text) => EntryList<SavedSearch>.Has(search.Name, text), search => search.Id);
         _list.Table
-            .AddColumn("Name", "2*", search => DataTable<SavedSearch>.TextCell(search.Name, isStrong: true))
-            .AddColumn("Filter", "4*", search => DataTable<SavedSearch>.TextCell(Describe(search), "Mat.TextMuted"))
-            .AddColumn("Dokumente", "110", search => DataTable<SavedSearch>.TextCell(Formats.Count(DocumentService.Query(new DocumentQuery { Scope = search.Scope, Filter = search.Filter, PageSize = 1 }).Total)), alignRight: true);
-        _list.Table.EmptyText = "Noch keine gespeicherte Suche. Filtere die Dokumente und wähle „Als Suche speichern“.";
+            .AddColumn(T("Name", "Name"), "2*", search => DataTable<SavedSearch>.TextCell(search.Name, isStrong: true))
+            .AddColumn(T("Filter", "Filters"), "4*", search => DataTable<SavedSearch>.TextCell(Describe(search), "Mat.TextMuted"))
+            .AddColumn(T("Dokumente", "Documents"), "110", search => DataTable<SavedSearch>.TextCell(Formats.Count(DocumentService.Query(new DocumentQuery { Scope = search.Scope, Filter = search.Filter, PageSize = 1 }).Total)), alignRight: true);
+        _list.Table.EmptyText = T("Noch keine gespeicherte Suche. Filtere die Dokumente und wähle „Als Suche speichern“.", "No saved search yet. Filter the documents and choose “Save as search”.");
         _list.Table.ItemActivated += (_, search) => Ui.MainOf(this)?.ShowSearch(search.Id);
         _list.Table.SelectionChanged += (_, _) => UpdateActions();
         _show.Click += (_, _) =>
@@ -45,12 +47,13 @@ public sealed class SearchesPage : UserControl
         };
         _delete.Click += async (_, _) =>
         {
-            if (_list.Table.SelectedItem is { } search && await Dialogs.ConfirmDialog.AskAsync(Ui.WindowOf(this), $"„{search.Name}“ löschen?", "Die Suche geht; die Dokumente bleiben.", "Löschen", isDestructive: true))
+            if (_list.Table.SelectedItem is { } search && await Dialogs.ConfirmDialog.AskAsync(Ui.WindowOf(this), F("„{0}“ löschen?", "Delete “{0}”?", search.Name),
+                    T("Die Suche geht; die Dokumente bleiben.", "The search goes; the documents stay."), T("Löschen", "Delete"), isDestructive: true))
             {
                 try
                 {
                     await SearchService.DeleteAsync(search.Id);
-                    ShowMessage($"„{search.Name}“ ist gelöscht.", InfoSeverity.Success);
+                    ShowMessage(F("„{0}“ ist gelöscht.", "“{0}” is deleted.", search.Name), InfoSeverity.Success);
                 }
                 catch (BusinessException exception)
                 {
@@ -82,20 +85,20 @@ public sealed class SearchesPage : UserControl
         var parts = new List<string>();
         parts.Add(search.Scope switch
         {
-            DocumentScope.Inbox => "im Eingang",
-            DocumentScope.Recent => "zuletzt hinzugefügt",
-            DocumentScope.WithAmount => "mit Betrag",
-            _ => "alle",
+            DocumentScope.Inbox => T("im Eingang", "in the inbox"),
+            DocumentScope.Recent => T("zuletzt hinzugefügt", "recently added"),
+            DocumentScope.WithAmount => T("mit Betrag", "with amount"),
+            _ => T("alle", "all"),
         });
         var filter = search.Filter;
         if (filter.Text.Length > 0)
         {
-            parts.Add($"„{filter.Text}“");
+            parts.Add(F("„{0}“", "“{0}”", filter.Text));
         }
 
         if (filter.Correspondent is { } correspondent)
         {
-            parts.Add($"von {correspondent}");
+            parts.Add(F("von {0}", "from {0}", correspondent));
         }
 
         if (filter.DocumentType is { } type)
@@ -105,13 +108,13 @@ public sealed class SearchesPage : UserControl
 
         if (filter.Project is { } project)
         {
-            parts.Add($"Projekt {project}");
+            parts.Add(F("Projekt {0}", "Project {0}", project));
         }
 
         parts.AddRange(filter.Tags.Select(tag => $"#{tag}"));
         if (filter.From is { } from || filter.To is not null)
         {
-            parts.Add($"{filter.From?.ToString("dd.MM.yyyy") ?? "…"} – {filter.To?.ToString("dd.MM.yyyy") ?? "…"}");
+            parts.Add($"{filter.From?.ToString("d", CultureInfo.CurrentCulture) ?? "…"} – {filter.To?.ToString("d", CultureInfo.CurrentCulture) ?? "…"}");
         }
 
         return string.Join(" · ", parts);
@@ -131,44 +134,44 @@ public sealed class SearchesPage : UserControl
 /// <summary>Creates or edits a saved search: name, what it shows, the text and the names it filters by and a time span.</summary>
 public sealed class SearchForm : UserControl
 {
-    private const string Any = "Alle";
-    private static readonly string[] Scopes = ["Alle Dokumente", "Im Eingang", "Zuletzt hinzugefügt", "Mit Betrag"];
+    private static string Any => T("Alle", "All");
+    private static string[] Scopes => [T("Alle Dokumente", "All documents"), T("Im Eingang", "In the inbox"), T("Zuletzt hinzugefügt", "Recently added"), T("Mit Betrag", "With amount")];
 
-    private readonly PageFrame _frame = new("Neue Suche");
+    private readonly PageFrame _frame = new(T("Neue Suche", "New search"));
     private readonly FormFields _fields = new();
     private readonly TextBox _name = new();
     private readonly ComboBox _scope = new() { ItemsSource = Scopes, MinWidth = 240 };
-    private readonly TextBox _text = new() { Watermark = "Wörter im Titel, Text oder in den Namen" };
+    private readonly TextBox _text = new() { Watermark = T("Wörter im Titel, Text oder in den Namen", "Words in the title, text or names") };
     private readonly ComboBox _correspondent = new() { MinWidth = 240 };
     private readonly ComboBox _type = new() { MinWidth = 240 };
     private readonly ComboBox _project = new() { MinWidth = 240 };
     private readonly ComboBox _tag = new() { MinWidth = 240 };
-    private readonly DateBox _from = new("Datum ab");
-    private readonly DateBox _to = new("Datum bis");
-    private readonly Button _save = Ui.Button("save", "Speichern", "MatButton.Primary");
-    private readonly Button _back = Ui.Button("back", "Zurück");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly DateBox _from = new(T("Datum ab", "Date from"));
+    private readonly DateBox _to = new(T("Datum bis", "Date to"));
+    private readonly Button _save = Ui.Button("save", T("Speichern", "Save"), "MatButton.Primary");
+    private readonly Button _back = Ui.Button("back", T("Zurück", "Back"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
     private Guid? _id;
 
     public SearchForm()
     {
-        AutomationProperties.SetName(_name, "Name");
-        AutomationProperties.SetName(_scope, "Zeigt");
-        AutomationProperties.SetName(_text, "Suchtext");
-        AutomationProperties.SetName(_correspondent, "Korrespondent");
-        AutomationProperties.SetName(_type, "Dokumenttyp");
-        AutomationProperties.SetName(_project, "Projekt");
-        AutomationProperties.SetName(_tag, "Tag");
+        AutomationProperties.SetName(_name, T("Name", "Name"));
+        AutomationProperties.SetName(_scope, T("Zeigt", "Shows"));
+        AutomationProperties.SetName(_text, T("Suchtext", "Search text"));
+        AutomationProperties.SetName(_correspondent, T("Korrespondent", "Correspondent"));
+        AutomationProperties.SetName(_type, T("Dokumenttyp", "Document type"));
+        AutomationProperties.SetName(_project, T("Projekt", "Project"));
+        AutomationProperties.SetName(_tag, T("Tag", "Tag"));
         var body = new StackPanel
         {
             Spacing = 4,
             Children =
             {
-                _fields.Add(nameof(SavedSearch.Name), "Name", _name, "So heißt die Suche im Menü."),
-                FormFields.Pair(_fields.Add(nameof(SavedSearch.Scope), "Zeigt", _scope), _fields.Add("Text", "Suchtext", _text)),
-                FormFields.Pair(_fields.Add("Correspondent", "Korrespondent", _correspondent), _fields.Add("DocumentType", "Dokumenttyp", _type)),
-                FormFields.Pair(_fields.Add("Tag", "Tag", _tag), _fields.Add("Project", "Projekt", _project)),
-                FormFields.Pair(_fields.Add("From", "Datum ab", _from), _fields.Add("To", "Datum bis", _to)),
+                _fields.Add(nameof(SavedSearch.Name), T("Name", "Name"), _name, T("So heißt die Suche im Menü.", "The name of the search in the menu.")),
+                FormFields.Pair(_fields.Add(nameof(SavedSearch.Scope), T("Zeigt", "Shows"), _scope), _fields.Add("Text", T("Suchtext", "Search text"), _text)),
+                FormFields.Pair(_fields.Add("Correspondent", T("Korrespondent", "Correspondent"), _correspondent), _fields.Add("DocumentType", T("Dokumenttyp", "Document type"), _type)),
+                FormFields.Pair(_fields.Add("Tag", T("Tag", "Tag"), _tag), _fields.Add("Project", T("Projekt", "Project"), _project)),
+                FormFields.Pair(_fields.Add("From", T("Datum ab", "Date from"), _from), _fields.Add("To", T("Datum bis", "Date to"), _to)),
             },
         };
         _save.IsDefault = true;
@@ -176,7 +179,8 @@ public sealed class SearchForm : UserControl
         _back.Click += (_, _) => Ui.MainOf(this)?.GoBack();
         _delete.Click += async (_, _) =>
         {
-            if (_id is { } id && SearchService.Find(id) is { } search && await Dialogs.ConfirmDialog.AskAsync(Ui.WindowOf(this), $"„{search.Name}“ löschen?", "Die Suche geht; die Dokumente bleiben.", "Löschen", isDestructive: true))
+            if (_id is { } id && SearchService.Find(id) is { } search && await Dialogs.ConfirmDialog.AskAsync(Ui.WindowOf(this), F("„{0}“ löschen?", "Delete “{0}”?", search.Name),
+                    T("Die Suche geht; die Dokumente bleiben.", "The search goes; the documents stay."), T("Löschen", "Delete"), isDestructive: true))
             {
                 try
                 {
@@ -209,7 +213,7 @@ public sealed class SearchForm : UserControl
         var search = id is { } known ? SearchService.Find(known) : null;
         _id = search?.Id;
         var shown = search ?? template ?? new SavedSearch();
-        _frame.TitleText.Text = search is null ? "Neue Suche" : $"Suche „{search.Name}“";
+        _frame.TitleText.Text = search is null ? T("Neue Suche", "New search") : F("Suche „{0}“", "Search “{0}”", search.Name);
         _name.Text = search?.Name ?? "";
         _scope.SelectedIndex = (int)shown.Scope;
         _text.Text = shown.Filter.Text;
@@ -243,7 +247,7 @@ public sealed class SearchForm : UserControl
         _frame.Message.Hide();
         if (!_from.TryValue(out var from) || !_to.TryValue(out var to))
         {
-            _fields.ShowError(_from.TryValue(out _) ? "To" : "From", "Gib das Datum als TT.MM.JJJJ an, z. B. 01.01.2026.");
+            _fields.ShowError(_from.TryValue(out _) ? "To" : "From", T("Gib das Datum als TT.MM.JJJJ an, z. B. 01.01.2026.", "Enter the date as DD.MM.YYYY, e.g. 01.01.2026."));
             return;
         }
 

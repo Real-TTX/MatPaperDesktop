@@ -32,6 +32,9 @@ public sealed record DocumentMeta
     /// <summary>The number of the paper original (archive serial number).</summary>
     public long? ArchiveSerialNumber { get; init; }
 
+    /// <summary>The letters of the number range the number counts in (<see cref="NumberRange"/>); null without a number.</summary>
+    public string? ArchiveNumberPrefix { get; init; }
+
     public string? InvoiceNumber { get; init; }
 
     public decimal? NetAmount { get; init; }
@@ -53,7 +56,7 @@ public sealed record DocumentMeta
     public bool Equivalent(DocumentMeta other) =>
         Token == other.Token && Title == other.Title && Date == other.Date && Correspondent == other.Correspondent && DocumentType == other.DocumentType &&
         Project == other.Project && Tags.SequenceEqual(other.Tags) && Reviewed == other.Reviewed && OriginalFileName == other.OriginalFileName &&
-        ArchiveSerialNumber == other.ArchiveSerialNumber && InvoiceNumber == other.InvoiceNumber && NetAmount == other.NetAmount && TaxAmount == other.TaxAmount &&
+        ArchiveSerialNumber == other.ArchiveSerialNumber && ArchiveNumberPrefix == other.ArchiveNumberPrefix && InvoiceNumber == other.InvoiceNumber && NetAmount == other.NetAmount && TaxAmount == other.TaxAmount &&
         GrossAmount == other.GrossAmount && Currency == other.Currency && DueDate == other.DueDate && IsEInvoice == other.IsEInvoice;
 }
 

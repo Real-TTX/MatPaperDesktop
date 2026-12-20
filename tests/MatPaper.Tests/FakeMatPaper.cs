@@ -292,6 +292,7 @@ internal sealed partial class FakeMatPaper : HttpMessageHandler
                         if (change.ContainsKey("archiveSerialNumber"))
                         {
                             document["archiveSerialNumber"] = change["archiveSerialNumber"]?.DeepClone();
+                            document["archiveNumberPrefix"] = change["archiveSerialNumber"] is null || NumberRanges.Count == 0 ? null : (string?)change["archiveNumberPrefix"] ?? "ASN";
                         }
 
                         if (change["review"] is { } review)

@@ -82,7 +82,7 @@ public sealed record StorageLocation(long Id, string Name, bool IsDefault, strin
 /// What the library itself proposes for a document of its inbox (MatPaper's <c>/suggestions</c>): names for a correspondent that does not exist yet, the first
 /// existing correspondent the text names, the archive number on a label of the first page.
 /// </summary>
-public sealed record InboxProposals(IReadOnlyList<string> NewCorrespondents, string? ExistingCorrespondent, long? ArchiveSerialNumber)
+public sealed record InboxProposals(IReadOnlyList<string> NewCorrespondents, string? ExistingCorrespondent, long? ArchiveSerialNumber, string? ArchiveNumberPrefix = null)
 {
     public static readonly InboxProposals None = new([], null, null);
 }
@@ -93,5 +93,5 @@ public sealed record ShareLink(string Id, string Url, DateTimeOffset? Expires, D
     public bool IsExpired(DateTimeOffset now) => Expires is { } expires && expires <= now;
 }
 
-/// <summary>The next free archive number and how it is written on a label (<c>ASN 00118</c>).</summary>
+/// <summary>The next free archive number of a number range and how it is written on a label (<c>ASN 00118</c>).</summary>
 public sealed record ArchiveNumber(long Number, string Text);

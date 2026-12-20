@@ -52,7 +52,7 @@ public sealed class TagEditor : StackPanel
     private readonly WrapPanel _chips = new();
     private readonly AutoCompleteBox _input = new()
     {
-        Watermark = "Tag hinzufügen …",
+        Watermark = T("Tag hinzufügen …", "Add tag …"),
         MinWidth = 180,
         FilterMode = AutoCompleteFilterMode.ContainsOrdinal,
         MinimumPrefixLength = 0,
@@ -64,7 +64,7 @@ public sealed class TagEditor : StackPanel
     public TagEditor()
     {
         Spacing = 6;
-        AutomationProperties.SetName(_input, "Tag hinzufügen");
+        AutomationProperties.SetName(_input, T("Tag hinzufügen", "Add tag"));
         _input.GotFocus += (_, _) => _input.ItemsSource = CatalogService.List(CatalogKind.Tag).Select(entry => entry.Name).Where(name => !_tags.Contains(name, StringComparer.CurrentCultureIgnoreCase)).ToList();
         _input.KeyDown += (_, e) =>
         {
@@ -170,7 +170,7 @@ public sealed class TagEditor : StackPanel
         if (remove is not null)
         {
             var x = new Button { Content = new MatIcon { Icon = "x", Size = 12 }, Padding = new Thickness(2), MinHeight = 0, MinWidth = 0 }.Themed("MatButton.Icon");
-            AutomationProperties.SetName(x, $"Tag {name} entfernen");
+            AutomationProperties.SetName(x, F("Tag {0} entfernen", "Remove tag {0}", name));
             x.Click += (_, _) => remove();
             row.Children.Add(x);
         }

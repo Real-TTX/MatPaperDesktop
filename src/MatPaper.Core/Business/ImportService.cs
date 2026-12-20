@@ -51,7 +51,7 @@ public static class ImportService
             if (files.Count == 0)
             {
                 LibraryService.RequireSession().EnsureWritable();
-                throw new BusinessException("Darunter ist kein Dokument, das MatPaper aufnimmt (PDF, Bilder, Office, Text).");
+                throw new BusinessException(T("Darunter ist kein Dokument, das MatPaper aufnimmt (PDF, Bilder, Office, Text).", "None of these is a document MatPaper takes in (PDF, images, Office, text)."));
             }
 
             return (await AddOnPoolAsync(files, new DocumentMeta { Tags = tags ?? [] }, progress, cancellationToken)).Result;
@@ -98,7 +98,7 @@ public static class ImportService
         session.EnsureWritable();
         if (!Directory.Exists(settings.Folder))
         {
-            throw new BusinessException($"Den Ordner „{settings.Folder}“ gibt es nicht oder er ist gerade nicht erreichbar.", nameof(ImportTaskSettings.Folder));
+            throw new BusinessException(F("Den Ordner „{0}“ gibt es nicht oder er ist gerade nicht erreichbar.", "The folder “{0}” doesn’t exist or can’t be reached right now.", settings.Folder), nameof(ImportTaskSettings.Folder));
         }
 
         var log = new List<string>();
@@ -109,7 +109,7 @@ public static class ImportService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new BusinessException($"Der Ordner „{settings.Folder}“ ließ sich nicht lesen: {ex.Message}", nameof(ImportTaskSettings.Folder));
+            throw new BusinessException(F("Der Ordner „{0}“ ließ sich nicht lesen: {1}", "The folder “{0}” couldn’t be read: {1}", settings.Folder, ex.Message), nameof(ImportTaskSettings.Folder));
         }
 
         if (files.Count == 0)
@@ -126,10 +126,10 @@ public static class ImportService
             Project = Clean(settings.Project),
         };
         var (result, taken) = await AddOnPoolAsync(files, defaults, null, cancellationToken);
-        log.AddRange(result.Added.Select(document => $"Aufgenommen: {document.Meta.OriginalFileName ?? document.FileName} → {document.Path}"));
-        log.AddRange(result.Duplicates.Select(file => $"Schon in der Bibliothek: {Path.GetFileName(file)}"));
-        log.AddRange((result.Blocked ?? []).Select(file => $"Gesperrt, nicht aufgenommen: {Path.GetFileName(file)}"));
-        log.AddRange(result.Failed.Select(line => $"Fehler: {line}"));
+        log.AddRange(result.Added.Select(document => F("Aufgenommen: {0} → {1}", "Added: {0} → {1}", document.Meta.OriginalFileName ?? document.FileName, document.Path)));
+        log.AddRange(result.Duplicates.Select(file => F("Schon in der Bibliothek: {0}", "Already in the library: {0}", Path.GetFileName(file))));
+        log.AddRange((result.Blocked ?? []).Select(file => F("Gesperrt, nicht aufgenommen: {0}", "Blocked, not added: {0}", Path.GetFileName(file))));
+        log.AddRange(result.Failed.Select(line => F("Fehler: {0}", "Error: {0}", line)));
 
         var moved = 0;
         var deleted = 0;
@@ -158,7 +158,7 @@ public static class ImportService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                log.Add($"Bleibt liegen: {Path.GetFileName(file)}: {ex.Message}");
+                log.Add(F("Bleibt liegen: {0}: {1}", "Stays in place: {0}: {1}", Path.GetFileName(file), ex.Message));
                 Log.Warning($"Imported file {file} stays: {ex.Message}");
             }
         }

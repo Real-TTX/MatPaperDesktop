@@ -50,7 +50,7 @@ public sealed class DocumentSidebar : Border
     private readonly StackPanel _bottom = new() { Spacing = 2 };
     private readonly HashSet<CatalogKind> _expanded = [CatalogKind.Correspondent, CatalogKind.Tag];
     private readonly Dictionary<CatalogKind, Button> _expandButtons = [];
-    private readonly Button _addSearch = SmallButton("plus", "Neue Suche");
+    private readonly Button _addSearch = SmallButton("plus", T("Neue Suche", "New search"));
     private readonly TextBlock _versionText = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Button _version = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _updateText = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -71,17 +71,17 @@ public sealed class DocumentSidebar : Border
         this.Use(BackgroundProperty, "Mat.NavBg");
         this.Use(BorderBrushProperty, "Mat.Border");
         var command = Ui.CommandKey.Name;
-        _main.Children.Add(Item(AllKey, "file-text", "Alle Dokumente", $"{command}+1"));
-        _main.Children.Add(Decorated(Item(InboxKey, "mail", "Eingang", $"{command}+2"), _inboxBadge));
-        _main.Children.Add(Item(RecentKey, "clock", "Zuletzt hinzugefügt"));
-        _main.Children.Add(Item(AmountKey, "currency", "Mit Betrag"));
+        _main.Children.Add(Item(AllKey, "file-text", T("Alle Dokumente", "All documents"), $"{command}+1"));
+        _main.Children.Add(Decorated(Item(InboxKey, "mail", T("Eingang", "Inbox"), $"{command}+2"), _inboxBadge));
+        _main.Children.Add(Item(RecentKey, "clock", T("Zuletzt hinzugefügt", "Recently added")));
+        _main.Children.Add(Item(AmountKey, "currency", T("Mit Betrag", "With amount")));
 
         var scrolled = new StackPanel { Children = { _main, Line() } };
         foreach (var kind in Kinds)
         {
             var list = new StackPanel { Spacing = 1 };
             _names[kind] = list;
-            var expand = SmallButton("chevron-down", "Aufklappen");
+            var expand = SmallButton("chevron-down", T("Aufklappen", "Expand"));
             var captured = kind;
             expand.Click += (_, _) =>
             {
@@ -101,18 +101,18 @@ public sealed class DocumentSidebar : Border
         }
 
         scrolled.Children.Add(new Border { Height = 8 });
-        scrolled.Children.Add(Header(Item(SearchesKey, "search", "Gespeicherte Suchen"), _addSearch));
+        scrolled.Children.Add(Header(Item(SearchesKey, "search", T("Gespeicherte Suchen", "Saved searches")), _addSearch));
         scrolled.Children.Add(_searches);
         _openOnly.Add(_addSearch);
         _openOnly.Add(_searches);
         _addSearch.Click += (_, _) => AddSearchRequested?.Invoke(this, EventArgs.Empty);
 
-        _bottom.Children.Add(Item(ImportKey, "upload", "Hinzufügen", $"{command}+I"));
-        _bottom.Children.Add(Item(TasksKey, "list-checks", "Aufgaben"));
-        _bottom.Children.Add(Item(LibrariesKey, "database", "Bibliotheken"));
-        _bottom.Children.Add(Item(TrashKey, "trash", "Papierkorb"));
+        _bottom.Children.Add(Item(ImportKey, "upload", T("Hinzufügen", "Add"), $"{command}+I"));
+        _bottom.Children.Add(Item(TasksKey, "list-checks", T("Aufgaben", "Tasks")));
+        _bottom.Children.Add(Item(LibrariesKey, "database", T("Bibliotheken", "Libraries")));
+        _bottom.Children.Add(Item(TrashKey, "trash", T("Papierkorb", "Trash")));
         _bottom.Children.Add(Line());
-        _bottom.Children.Add(Item(SettingsKey, "settings", "Einstellungen", $"{command}+,"));
+        _bottom.Children.Add(Item(SettingsKey, "settings", T("Einstellungen", "Settings"), $"{command}+,"));
 
         var scroll = new ScrollViewer { Content = scrolled, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Margin = new Thickness(0, 0, -8, 0), Padding = new Thickness(0, 0, 8, 0) };
         _version.Themed("MatButton.Link");
@@ -129,7 +129,7 @@ public sealed class DocumentSidebar : Border
         dock.Children.Add(Ui.Docked(foot, Dock.Bottom));
         dock.Children.Add(scroll);
         Child = dock;
-        AutomationProperties.SetName(this, "Menü");
+        AutomationProperties.SetName(this, T("Menü", "Menu"));
         Refresh();
     }
 
@@ -173,7 +173,7 @@ public sealed class DocumentSidebar : Border
         set
         {
             _update.IsVisible = value is not null;
-            _updateText.Text = value is null ? "" : $"Update auf {value}";
+            _updateText.Text = value is null ? "" : F("Update auf {0}", "Update to {0}", value);
             Refresh();
         }
     }
@@ -326,8 +326,8 @@ public sealed class DocumentSidebar : Border
             var expand = _expandButtons[kind];
             expand.Content = new MatIcon { Icon = isOpen ? "chevron-down" : "chevron-right", Size = 14 };
             expand.IsEnabled = entries.Count > 0;
-            var name = isOpen ? "Zuklappen" : "Aufklappen";
-            AutomationProperties.SetName(expand, $"{CatalogService.KindPlural(kind)} {name.ToLowerInvariant()}");
+            var name = isOpen ? T("Zuklappen", "Collapse") : T("Aufklappen", "Expand");
+            AutomationProperties.SetName(expand, isOpen ? F("{0} zuklappen", "Collapse {0}", CatalogService.KindPlural(kind)) : F("{0} aufklappen", "Expand {0}", CatalogService.KindPlural(kind)));
             ToolTip.SetTip(expand, name);
             if (!isOpen)
             {
@@ -339,7 +339,7 @@ public sealed class DocumentSidebar : Border
                 // a long name ends with … before the number (the whole name is the tool tip)
                 var label = entry.Name.Length > 20 ? entry.Name[..19].TrimEnd() + "…" : entry.Name;
                 var item = Item(NameKey(kind, entry.Name), kind == CatalogKind.Correspondent ? "user" : IconOf(kind), label, isSmall: true);
-                ToolTip.SetTip(item, entry.DocumentCount == 1 ? $"{entry.Name} · 1 Dokument" : $"{entry.Name} · {Formats.Count(entry.DocumentCount)} Dokumente");
+                ToolTip.SetTip(item, entry.DocumentCount == 1 ? F("{0} · 1 Dokument", "{0} · 1 document", entry.Name) : F("{0} · {1} Dokumente", "{0} · {1} documents", entry.Name, Formats.Count(entry.DocumentCount)));
                 var badge = Badge();
                 badge.Text = entry.DocumentCount > 0 ? Formats.Count(entry.DocumentCount) : "";
                 Ellipse? dot = null;
@@ -418,8 +418,8 @@ public sealed class DocumentSidebar : Border
         ToolTip.SetTip(_version, MatVersion.Format(Version, Channel));
         _update.IsVisible = _updateText.Text is { Length: > 0 };
         _fold.Content = new MatIcon { Icon = "sidebar", Size = 18 };
-        ToolTip.SetTip(_fold, _isFolded ? $"Menü öffnen ({FoldShortcut})" : $"Menü einklappen ({FoldShortcut})");
-        AutomationProperties.SetName(_fold, _isFolded ? "Menü öffnen" : "Menü einklappen");
+        ToolTip.SetTip(_fold, _isFolded ? F("Menü öffnen ({0})", "Open menu ({0})", FoldShortcut) : F("Menü einklappen ({0})", "Collapse menu ({0})", FoldShortcut));
+        AutomationProperties.SetName(_fold, _isFolded ? T("Menü öffnen", "Open menu") : T("Menü einklappen", "Collapse menu"));
         Grid.SetColumn(_fold, _isFolded ? 0 : 1);
         _version.IsVisible = !_isFolded;
     }

@@ -26,6 +26,8 @@ internal static class SelfTest
 
     public static async Task<int> RunAsync(string reportPath)
     {
+        // the checks read German texts and the German samples, also on an English runner of CI
+        App.ApplyLanguage(MatDesktop.MatLanguage.German);
         var report = new StringBuilder($"MatPaper {AppInfo.Version} self test, data folder {AppPaths.DataDirectory}{Environment.NewLine}");
         var failures = 0;
 

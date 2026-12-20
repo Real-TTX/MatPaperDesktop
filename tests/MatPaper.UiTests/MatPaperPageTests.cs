@@ -209,7 +209,21 @@ public sealed class MatPaperPageTests : IDisposable
         Assert.True(page.ArchiveNumberField.IsVisible);
         Click(page.NextArchiveNumberButton);
         await TestData.UntilAsync(() => page.ArchiveNumberBox.Text == "118", "the next free number");
+        Assert.False(page.NumberRangeBox.IsVisible); // one number range: nothing to choose
         window.Close();
+
+        // several number ranges: the next number is the one of the chosen range
+        LibraryService.Close();
+        _server.UseNumberRanges();
+        await LibraryService.OpenAsync(LibraryService.List()[0].Id);
+        var several = await TestData.WindowAsync();
+        several.ShowDocument(Document("Stromabrechnung 2025").Id, []);
+        await TestData.SettleAsync();
+        Assert.True(several.DocumentPage.NumberRangeBox.IsVisible);
+        several.DocumentPage.NumberRangeBox.SelectedIndex = 1;
+        Click(several.DocumentPage.NextArchiveNumberButton);
+        await TestData.UntilAsync(() => several.DocumentPage.ArchiveNumberBox.Text == "7", "the next free number of RE");
+        several.Close();
 
         // archive numbers off in MatPaper: no field
         LibraryService.Close();

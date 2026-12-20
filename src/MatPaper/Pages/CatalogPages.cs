@@ -18,30 +18,30 @@ namespace MatPaper.Pages;
 /// </summary>
 public sealed class CatalogPage : UserControl
 {
-    private static readonly string[] Sorts = ["Name", "Meiste Dokumente"];
+    private static string[] Sorts => [T("Name", "Name"), T("Meiste Dokumente", "Most documents")];
 
-    private readonly PageFrame _frame = new("Korrespondenten");
+    private readonly PageFrame _frame = new(T("Korrespondenten", "Correspondents"));
     private readonly EntryList<CatalogEntry> _list;
     private readonly ComboBox _sort;
-    private readonly Button _show = Ui.Button("file-text", "Dokumente zeigen", "MatButton.Primary");
-    private readonly Button _add = Ui.Button("plus", "Neu");
-    private readonly Button _edit = Ui.Button("edit", "Bearbeiten");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly Button _show = Ui.Button("file-text", T("Dokumente zeigen", "Show documents"), "MatButton.Primary");
+    private readonly Button _add = Ui.Button("plus", T("Neu", "New"));
+    private readonly Button _edit = Ui.Button("edit", T("Bearbeiten", "Edit"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
     private CatalogKind _kind;
 
     public CatalogPage()
     {
-        _list = new EntryList<CatalogEntry>("Suchen", "Einträge", () => CatalogService.List(_kind),
+        _list = new EntryList<CatalogEntry>(T("Suchen", "Search"), T("Einträge", "Entries"), () => CatalogService.List(_kind),
             (entry, search) => EntryList<CatalogEntry>.Has(entry.Name, search) || EntryList<CatalogEntry>.Has(entry.MatchPattern, search) || EntryList<CatalogEntry>.Has(entry.Notes, search),
             entry => entry.Name);
-        _sort = _list.Toolbar.AddChoice("Sortierung", Sorts, 170);
+        _sort = _list.Toolbar.AddChoice(T("Sortierung", "Sort"), Sorts, 170);
         _list.Arrange = entries => _sort.SelectedIndex == 1
             ? entries.OrderByDescending(entry => entry.DocumentCount).ThenBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)
             : entries.OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase);
         _list.Table
             .AddColumn("Name", "3*", NameCell)
-            .AddColumn("Erkennen an", "3*", entry => DataTable<CatalogEntry>.TextCell(entry.MatchPattern, "Mat.TextMuted"))
-            .AddColumn("Dokumente", "110", entry => DataTable<CatalogEntry>.TextCell(Formats.Count(entry.DocumentCount)), alignRight: true);
+            .AddColumn(T("Erkennen an", "Recognize by"), "3*", entry => DataTable<CatalogEntry>.TextCell(entry.MatchPattern, "Mat.TextMuted"))
+            .AddColumn(T("Dokumente", "Documents"), "110", entry => DataTable<CatalogEntry>.TextCell(Formats.Count(entry.DocumentCount)), alignRight: true);
         _list.Table.ItemActivated += (_, entry) => Ui.MainOf(this)?.ShowCatalogForm(_kind, entry.Name);
         _list.Table.SelectionChanged += (_, _) => UpdateActions();
         _show.Click += (_, _) =>
@@ -66,7 +66,7 @@ public sealed class CatalogPage : UserControl
                 try
                 {
                     await CatalogService.DeleteAsync(_kind, entry.Name);
-                    ShowMessage($"„{entry.Name}“ ist gelöscht – die Dokumente bleiben.", InfoSeverity.Success);
+                    ShowMessage(F("„{0}“ ist gelöscht – die Dokumente bleiben.", "“{0}” is deleted – the documents stay.", entry.Name), InfoSeverity.Success);
                 }
                 catch (BusinessException exception)
                 {
@@ -94,14 +94,14 @@ public sealed class CatalogPage : UserControl
         _frame.TitleText.Text = CatalogService.KindPlural(kind);
         _frame.Subtitle = kind switch
         {
-            CatalogKind.Correspondent => "Von wem deine Dokumente kommen. Neue Dokumente bekommen den Korrespondenten, dessen Name oder Wörter im Text stehen.",
-            CatalogKind.DocumentType => "Rechnung, Vertrag, Bescheid … Der Typ ist Teil der Ablage und wird aus den Wörtern des Textes vorgeschlagen.",
-            CatalogKind.Tag => "Schlagworte mit Farbe. Ein Dokument hat beliebig viele; ziehe Dokumente im Menü auf einen Tag.",
-            _ => "Dokumente, die zu einem Vorhaben gehören – eine Renovierung, ein Umzug, ein Auftrag.",
+            CatalogKind.Correspondent => T("Von wem deine Dokumente kommen. Neue Dokumente bekommen den Korrespondenten, dessen Name oder Wörter im Text stehen.", "Who your documents come from. New documents get the correspondent whose name or words appear in the text."),
+            CatalogKind.DocumentType => T("Rechnung, Vertrag, Bescheid … Der Typ ist Teil der Ablage und wird aus den Wörtern des Textes vorgeschlagen.", "Invoice, contract, notice … The type is part of the filing and is suggested from the words of the text."),
+            CatalogKind.Tag => T("Schlagworte mit Farbe. Ein Dokument hat beliebig viele; ziehe Dokumente im Menü auf einen Tag.", "Tags with a color. A document can have any number of them; drag documents onto a tag in the menu."),
+            _ => T("Dokumente, die zu einem Vorhaben gehören – eine Renovierung, ein Umzug, ein Auftrag.", "Documents that belong to an undertaking – a renovation, a move, an order."),
         };
         _frame.Message.Hide();
         _list.Toolbar.SearchBox.Text = "";
-        _list.Table.EmptyText = $"Noch keine {CatalogService.KindPlural(kind)}.";
+        _list.Table.EmptyText = MatLanguage.IsGerman ? $"Noch keine {CatalogService.KindPlural(kind)}." : $"No {CatalogService.KindPlural(kind).ToLowerInvariant()} yet.";
         Refresh();
     }
 
@@ -113,7 +113,7 @@ public sealed class CatalogPage : UserControl
         UpdateActions();
         if (!CatalogService.CanEdit && LibraryService.Current is { Kind: LibraryKind.MatPaper })
         {
-            _frame.Message.Show($"Die {CatalogService.KindPlural(_kind)} einer MatPaper-Bibliothek werden auf dem MatPaper-Server verwaltet.", InfoSeverity.Info);
+            _frame.Message.Show(F("Die {0} einer MatPaper-Bibliothek werden auf dem MatPaper-Server verwaltet.", "The {0} of a MatPaper library are managed on the MatPaper server.", MatLanguage.IsGerman ? CatalogService.KindPlural(_kind) : CatalogService.KindPlural(_kind).ToLowerInvariant()), InfoSeverity.Info);
         }
         else if (CatalogService.CanEdit && !CatalogService.CanEditKind(_kind))
         {
@@ -151,7 +151,7 @@ public sealed class CatalogForm : UserControl
 {
     private static readonly string[] Palette = ["#c0392b", "#d35400", "#ef6c00", "#f9a825", "#2e7d32", "#00838f", "#1565c0", "#283593", "#6a1b9a", "#ad1457", "#5d4037", "#546e7a"];
 
-    private readonly PageFrame _frame = new("Neuer Eintrag");
+    private readonly PageFrame _frame = new(T("Neuer Eintrag", "New entry"));
     private readonly FormFields _fields = new();
     private readonly TextBox _name = new();
     private readonly TextBox _color = new() { Watermark = "#2e7d32", MaxLength = 7 };
@@ -170,9 +170,9 @@ public sealed class CatalogForm : UserControl
     private readonly MatFormField _notesField;
     private readonly Control _commonRow;
     private readonly TextBlock _usage = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly Button _save = Ui.Button("save", "Speichern", "MatButton.Primary");
-    private readonly Button _back = Ui.Button("back", "Zurück");
-    private readonly Button _delete = Ui.Button("trash", "Löschen", "MatButton.Danger");
+    private readonly Button _save = Ui.Button("save", T("Speichern", "Save"), "MatButton.Primary");
+    private readonly Button _back = Ui.Button("back", T("Zurück", "Back"));
+    private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
     private CatalogKind _kind;
     private string? _original;
     private bool _canEdit;
@@ -180,28 +180,28 @@ public sealed class CatalogForm : UserControl
     public CatalogForm()
     {
         AutomationProperties.SetName(_name, "Name");
-        AutomationProperties.SetName(_color, "Farbe");
-        AutomationProperties.SetName(_match, "Erkennen an");
-        AutomationProperties.SetName(_email, "E-Mail");
-        AutomationProperties.SetName(_phone, "Telefon");
-        AutomationProperties.SetName(_address, "Adresse");
-        AutomationProperties.SetName(_notes, "Notizen");
+        AutomationProperties.SetName(_color, T("Farbe", "Color"));
+        AutomationProperties.SetName(_match, T("Erkennen an", "Recognize by"));
+        AutomationProperties.SetName(_email, T("E-Mail", "Email"));
+        AutomationProperties.SetName(_phone, T("Telefon", "Phone"));
+        AutomationProperties.SetName(_address, T("Adresse", "Address"));
+        AutomationProperties.SetName(_notes, T("Notizen", "Notes"));
         foreach (var swatch in Palette)
         {
             var color = Color.Parse(swatch);
             var button = new Button { Width = 26, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 6), Content = new Ellipse { Width = 18, Height = 18, Fill = new SolidColorBrush(color) } }.Themed("MatButton.Icon");
-            AutomationProperties.SetName(button, $"Farbe {swatch}");
+            AutomationProperties.SetName(button, F("Farbe {0}", "Color {0}", swatch));
             button.Click += (_, _) => _color.Text = swatch;
             _swatches.Children.Add(button);
         }
 
-        _colorField = _fields.Add(nameof(CatalogInput.Color), "Farbe", new StackPanel { Spacing = 6, Children = { _swatches, _color } }, "Leer: die Farbe von MatPaper.");
-        _matchField = _fields.Add(nameof(CatalogInput.MatchPattern), "Erkennen an", _match, "Wörter im Text, durch Komma getrennt. Leer: der Name selbst.");
-        _emailField = _fields.Add(nameof(CatalogInput.Email), "E-Mail", _email);
-        _phoneField = _fields.Add(nameof(CatalogInput.Phone), "Telefon", _phone);
-        _addressField = _fields.Add(nameof(CatalogInput.Address), "Adresse", _address);
-        _notesField = _fields.Add(nameof(CatalogInput.Notes), "Notizen", _notes);
-        _commonRow = FormFields.SwitchRow("Gemeinsam", "Im gemeinsamen Bereich: jeder auf dem MatPaper-Server sieht das Projekt.", _common, isLast: true);
+        _colorField = _fields.Add(nameof(CatalogInput.Color), T("Farbe", "Color"), new StackPanel { Spacing = 6, Children = { _swatches, _color } }, T("Leer: die Farbe von MatPaper.", "Empty: MatPaper’s color."));
+        _matchField = _fields.Add(nameof(CatalogInput.MatchPattern), T("Erkennen an", "Recognize by"), _match, T("Wörter im Text, durch Komma getrennt. Leer: der Name selbst.", "Words in the text, separated by commas. Empty: the name itself."));
+        _emailField = _fields.Add(nameof(CatalogInput.Email), T("E-Mail", "Email"), _email);
+        _phoneField = _fields.Add(nameof(CatalogInput.Phone), T("Telefon", "Phone"), _phone);
+        _addressField = _fields.Add(nameof(CatalogInput.Address), T("Adresse", "Address"), _address);
+        _notesField = _fields.Add(nameof(CatalogInput.Notes), T("Notizen", "Notes"), _notes);
+        _commonRow = FormFields.SwitchRow(T("Gemeinsam", "Shared"), T("Im gemeinsamen Bereich: jeder auf dem MatPaper-Server sieht das Projekt.", "In the shared area: everyone on the MatPaper server sees the project."), _common, isLast: true);
         _usage.Themed("MatText.Muted");
         var body = new StackPanel
         {
@@ -266,13 +266,14 @@ public sealed class CatalogForm : UserControl
 
     internal Button DeleteButton => _delete;
 
-    internal static Task<bool> ConfirmDeleteAsync(Control owner, CatalogEntry entry) => ConfirmDialog.AskAsync(Ui.WindowOf(owner), $"„{entry.Name}“ löschen?",
+    internal static Task<bool> ConfirmDeleteAsync(Control owner, CatalogEntry entry) => ConfirmDialog.AskAsync(Ui.WindowOf(owner), F("„{0}“ löschen?", "Delete “{0}”?", entry.Name),
         CatalogService.KeepsDocuments
-            ? "Der MatPaper-Server löscht den Eintrag, wie seine Seiten es tun: die Dokumente bleiben, wie sie sind."
+            ? T("Der MatPaper-Server löscht den Eintrag, wie seine Seiten es tun: die Dokumente bleiben, wie sie sind.", "The MatPaper server deletes the entry the way its pages do: the documents stay as they are.")
             : entry.DocumentCount == 0
-                ? "Kein Dokument hat diesen Eintrag."
-                : $"{(entry.DocumentCount == 1 ? "1 Dokument verliert" : $"{entry.DocumentCount} Dokumente verlieren")} ihn; die Dokumente selbst bleiben. Liegen sie nach der Ablagevorlage, ziehen sie um.",
-        "Löschen", isDestructive: true);
+                ? T("Kein Dokument hat diesen Eintrag.", "No document has this entry.")
+                : F("{0} ihn; die Dokumente selbst bleiben. Liegen sie nach der Ablagevorlage, ziehen sie um.", "{0} it; the documents themselves stay. If they are filed by the template, they move.",
+                    entry.DocumentCount == 1 ? T("1 Dokument verliert", "1 document loses") : F("{0} Dokumente verlieren", "{0} documents lose", entry.DocumentCount)),
+        T("Löschen", "Delete"), isDestructive: true);
 
     public void Load(CatalogKind kind, string? name)
     {
@@ -283,8 +284,8 @@ public sealed class CatalogForm : UserControl
         var entry = name is null ? null : CatalogService.Find(kind, name);
         var kindName = CatalogService.KindName(kind);
         var contacts = CatalogService.HasContacts;
-        _frame.TitleText.Text = entry is null ? (kind == CatalogKind.Project ? "Neues Projekt" : $"Neuer {kindName}") : $"{kindName} „{entry.Name}“";
-        _frame.Subtitle = entry is { Kind: CatalogKind.Project, Owner: { } owner } ? $"Gehört {owner}" + (entry.IsCommon ? " · gemeinsam" : "") : "";
+        _frame.TitleText.Text = entry is null ? (kind == CatalogKind.Project ? T("Neues Projekt", "New project") : MatLanguage.IsGerman ? $"Neuer {kindName}" : $"New {kindName.ToLowerInvariant()}") : F("{0} „{1}“", "{0} “{1}”", kindName, entry.Name);
+        _frame.Subtitle = entry is { Kind: CatalogKind.Project, Owner: { } owner } ? F("Gehört {0}", "Belongs to {0}", owner) + (entry.IsCommon ? T(" · gemeinsam", " · shared") : "") : "";
         _name.Text = entry?.Name ?? "";
         _color.Text = entry?.Color ?? "";
         _match.Text = entry?.MatchPattern ?? "";
@@ -294,16 +295,16 @@ public sealed class CatalogForm : UserControl
         _common.IsChecked = entry?.IsCommon == true;
         _notes.Text = entry?.Notes ?? "";
         _colorField.IsVisible = kind is CatalogKind.Tag or CatalogKind.Project;
-        _colorField.Hint = contacts && kind == CatalogKind.Tag ? "Leer: Grau." : "Leer: die Farbe von MatPaper.";
+        _colorField.Hint = contacts && kind == CatalogKind.Tag ? T("Leer: Grau.", "Empty: gray.") : T("Leer: die Farbe von MatPaper.", "Empty: MatPaper’s color.");
         _matchField.IsVisible = kind is CatalogKind.Correspondent or CatalogKind.DocumentType;
         _emailField.IsVisible = _phoneField.IsVisible = _addressField.IsVisible = contacts && kind == CatalogKind.Correspondent;
         _commonRow.IsVisible = contacts && kind == CatalogKind.Project;
 
         // MatPaper keeps notes only for correspondents
         _notesField.IsVisible = !contacts || kind == CatalogKind.Correspondent;
-        _usage.Text = entry is null ? "" : entry.DocumentCount == 1 ? "1 Dokument hat diesen Eintrag." : CatalogService.KeepsDocuments
-            ? $"{Formats.Count(entry.DocumentCount)} Dokumente haben diesen Eintrag. Ein neuer Name gilt auf dem MatPaper-Server sofort für sie alle."
-            : $"{Formats.Count(entry.DocumentCount)} Dokumente haben diesen Eintrag. Ein neuer Name ändert sie alle.";
+        _usage.Text = entry is null ? "" : entry.DocumentCount == 1 ? T("1 Dokument hat diesen Eintrag.", "1 document has this entry.") : CatalogService.KeepsDocuments
+            ? F("{0} Dokumente haben diesen Eintrag. Ein neuer Name gilt auf dem MatPaper-Server sofort für sie alle.", "{0} documents have this entry. A new name applies to all of them on the MatPaper server right away.", Formats.Count(entry.DocumentCount))
+            : F("{0} Dokumente haben diesen Eintrag. Ein neuer Name ändert sie alle.", "{0} documents have this entry. A new name changes all of them.", Formats.Count(entry.DocumentCount));
         _delete.IsVisible = entry is not null;
         _canEdit = entry is null ? CatalogService.CanEditKind(kind) : CatalogService.CanEditEntry(entry);
         _save.IsEnabled = _delete.IsEnabled = _canEdit;
@@ -318,10 +319,10 @@ public sealed class CatalogForm : UserControl
     /// <summary>Why the entry cannot be changed here.</summary>
     internal static string ReadOnlyReason(CatalogKind kind, CatalogEntry? entry) =>
         CatalogService.CanEdit && kind == CatalogKind.DocumentType && !CatalogService.CanEditKind(kind)
-            ? "Dokumenttypen verwaltet auf dem MatPaper-Server ein Administrator – du siehst sie hier nur."
+            ? T("Dokumenttypen verwaltet auf dem MatPaper-Server ein Administrator – du siehst sie hier nur.", "Document types are managed by an administrator on the MatPaper server – you can only view them here.")
             : CatalogService.CanEdit && entry is { CanEdit: false }
-                ? $"Dieses Projekt ändert nur, wem es gehört ({entry.Owner ?? "jemand anderem"}), oder ein Administrator."
-                : "In dieser Bibliothek lassen sich die Einträge nicht ändern (der MatPaper-Server verwaltet sie, oder sie kann nur gelesen werden).";
+                ? F("Dieses Projekt ändert nur, wem es gehört ({0}), oder ein Administrator.", "Only the owner of this project ({0}) or an administrator can change it.", entry.Owner ?? T("jemand anderem", "someone else"))
+                : T("In dieser Bibliothek lassen sich die Einträge nicht ändern (der MatPaper-Server verwaltet sie, oder sie kann nur gelesen werden).", "The entries can’t be changed in this library (the MatPaper server manages them, or it is read only).");
 
     private async Task SaveAsync()
     {

@@ -76,5 +76,5 @@ internal static class DocumentImages
     }
 
     /// <summary>The short name of a kind of file for a tile without a picture (PDF, DOCX, TXT …).</summary>
-    public static string KindLabel(DocumentRecord document) => Path.GetExtension(document.FileName).TrimStart('.').ToUpperInvariant() is { Length: > 0 } extension ? extension : "DATEI";
+    public static string KindLabel(DocumentRecord document) => Path.GetExtension(document.FileName).TrimStart('.').ToUpperInvariant() is { Length: > 0 } extension ? extension : T("DATEI", "FILE");
 }

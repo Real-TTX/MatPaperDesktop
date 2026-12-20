@@ -21,7 +21,7 @@ internal sealed class BrowseDialog : MatWindow
     private readonly ListBox _list = new() { Height = 320 };
     private readonly TextBlock _where = new() { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 8) };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly Button _up = new() { Content = new IconLabel { Icon = "arrow-up", Text = "Nach oben" } };
+    private readonly Button _up = new() { Content = new IconLabel { Icon = "arrow-up", Text = T("Nach oben", "Up") } };
     private readonly Stack<string?> _parents = new();
     private string? _path;
     private string? _chosen;
@@ -53,7 +53,7 @@ internal sealed class BrowseDialog : MatWindow
         };
         _where.Themed("MatText.Muted");
         _problem.Use(TextBlock.ForegroundProperty, "Mat.DangerText");
-        var open = new Button { Content = new IconLabel { Icon = "folder-open", Text = "Öffnen" } };
+        var open = new Button { Content = new IconLabel { Icon = "folder-open", Text = T("Öffnen", "Open") } };
         open.Click += async (_, _) =>
         {
             if (_list.SelectedItem is MatPaperBrowseEntry { HasChildren: true } entry)
@@ -69,9 +69,9 @@ internal sealed class BrowseDialog : MatWindow
                 await ShowAsync();
             }
         };
-        var confirm = new Button { Content = new IconLabel { Icon = "check", Text = "Übernehmen" }, IsDefault = true }.Themed("MatButton.Primary");
+        var confirm = new Button { Content = new IconLabel { Icon = "check", Text = T("Übernehmen", "Choose") }, IsDefault = true }.Themed("MatButton.Primary");
         confirm.Click += (_, _) => Confirm();
-        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = "Abbrechen" }, IsCancel = true };
+        var cancel = new Button { Content = new IconLabel { Icon = "x", Text = T("Abbrechen", "Cancel") }, IsCancel = true };
         cancel.Click += (_, _) => Close();
         var heading = new TextBlock { Text = title, FontSize = MatTokens.Type.FsLg, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         var listCard = new Border { Child = _list, Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 12) }.Themed("MatCard");
@@ -109,7 +109,7 @@ internal sealed class BrowseDialog : MatWindow
 
     private async Task ShowAsync()
     {
-        _where.Text = string.IsNullOrEmpty(_path) ? "Oberste Ebene" : _path;
+        _where.Text = string.IsNullOrEmpty(_path) ? T("Oberste Ebene", "Top level") : _path;
         _up.IsEnabled = _parents.Count > 0;
         _problem.IsVisible = false;
         try
@@ -118,12 +118,12 @@ internal sealed class BrowseDialog : MatWindow
             _list.ItemsSource = result.Entries;
             if (!result.Ok)
             {
-                _problem.Text = result.Error ?? "Der MatPaper-Server erreicht die Quelle nicht.";
+                _problem.Text = result.Error ?? T("Der MatPaper-Server erreicht die Quelle nicht.", "The MatPaper server can’t reach the source.");
                 _problem.IsVisible = true;
             }
             else if (result.Entries.Count == 0)
             {
-                _problem.Text = "Hier gibt es keine weiteren Ordner.";
+                _problem.Text = T("Hier gibt es keine weiteren Ordner.", "There are no more folders here.");
                 _problem.IsVisible = true;
             }
         }
@@ -145,7 +145,7 @@ internal sealed class BrowseDialog : MatWindow
     {
         var tile = Ui.IconTile(entry.HasChildren ? "folder" : "folder-open", 30, 15);
         tile.Margin = new Thickness(0, 0, 12, 0);
-        var count = entry.Count is > 0 ? $"{entry.Count} Einträge" : "";
+        var count = entry.Count is > 0 ? F("{0} Einträge", "{0} entries", entry.Count) : "";
         return new DockPanel
         {
             Margin = new Thickness(4, 2),

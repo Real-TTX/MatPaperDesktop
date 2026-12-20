@@ -14,7 +14,7 @@ public sealed class DateBox : TextBox
 
     public DateBox(string automationName)
     {
-        Watermark = "TT.MM.JJJJ";
+        Watermark = T("TT.MM.JJJJ", "DD.MM.YYYY");
         MaxLength = 10;
         AutomationProperties.SetName(this, automationName);
     }

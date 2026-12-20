@@ -105,6 +105,45 @@ public static class LibraryFiles
         WriteJson(LibraryLayout.CatalogFile(root), catalog);
     }
 
+    /// <summary>
+    /// The number ranges of the archive numbers, the default one first; without the file (a library from before) the one range ASN. A file of its own, not part
+    /// of catalog.json: an older program writes that one whole and would drop what it does not know.
+    /// </summary>
+    public static IReadOnlyList<NumberRange> ReadNumberRanges(string root)
+    {
+        var ranges = (ReadJson<NumberRangesFile>(LibraryLayout.NumberRangesFile(root))?.Ranges ?? [])
+            .Where(range => NumberRange.IsValidPrefix(range.Prefix))
+            .DistinctBy(range => range.Prefix, StringComparer.OrdinalIgnoreCase)
+            .Select(range => new NumberRange(range.Prefix, range.Name ?? "", range.Digits is >= 1 and <= NumberRange.MaxDigits ? range.Digits : NumberRange.DefaultDigits))
+            .ToList();
+        return ranges.Count > 0 ? ranges : NumberRange.Standard;
+    }
+
+    public static void WriteNumberRanges(string root, IEnumerable<NumberRange> ranges)
+    {
+        Directory.CreateDirectory(LibraryLayout.DataDirectory(root));
+        WriteJson(LibraryLayout.NumberRangesFile(root), new NumberRangesFile
+        {
+            Ranges = [.. ranges.Select(range => new NumberRangeEntry { Prefix = range.Prefix, Name = range.Name, Digits = range.Digits })],
+        });
+    }
+
+    private sealed record NumberRangesFile
+    {
+        public int Version { get; init; } = 1;
+
+        public List<NumberRangeEntry> Ranges { get; init; } = [];
+    }
+
+    private sealed record NumberRangeEntry
+    {
+        public string Prefix { get; init; } = "";
+
+        public string? Name { get; init; }
+
+        public int Digits { get; init; } = NumberRange.DefaultDigits;
+    }
+
     /// <summary>The blocked contents of the library (a missing or broken file: none).</summary>
     public static List<BlockedEntry> ReadBlocklist(string root) => ReadJson<BlocklistFile>(LibraryLayout.BlocklistFile(root))?.Blocked ?? [];
 

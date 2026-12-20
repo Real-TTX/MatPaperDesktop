@@ -27,7 +27,7 @@ public static class DocumentSidecar
     private static readonly string[] OwnFields =
     [
         "version", "token", "title", "documentDate", "documentType", "correspondent", "project", "tags", "reviewed", "originalFileName", "contentHash",
-        "archiveSerialNumber", "invoiceNumber", "isEInvoice", "netAmount", "taxAmount", "grossAmount", "currency", "dueDate", "writtenUtc", "generator",
+        "archiveSerialNumber", "archiveNumberPrefix", "invoiceNumber", "isEInvoice", "netAmount", "taxAmount", "grossAmount", "currency", "dueDate", "writtenUtc", "generator",
     ];
 
     public static string PathOf(string documentPath) => documentPath + Suffix;
@@ -79,6 +79,10 @@ public static class DocumentSidecar
             Reviewed = root["reviewed"]?.GetValueKind() == JsonValueKind.True,
             OriginalFileName = Text(root, "originalFileName"),
             ArchiveSerialNumber = Number(root, "archiveSerialNumber") is { } asn ? (long)asn : null,
+
+            // a file from before there were several number ranges says no letters: ASN, whatever the default range is now
+            ArchiveNumberPrefix = Number(root, "archiveSerialNumber") is null ? null
+                : Text(root, "archiveNumberPrefix")?.Trim() is { } letters && NumberRange.IsValidPrefix(letters) ? letters : NumberRange.DefaultPrefix,
             InvoiceNumber = Text(root, "invoiceNumber"),
             IsEInvoice = root["isEInvoice"]?.GetValueKind() == JsonValueKind.True,
             NetAmount = Number(root, "netAmount"),
@@ -131,6 +135,7 @@ public static class DocumentSidecar
         if (meta.ArchiveSerialNumber is { } asn)
         {
             written["archiveSerialNumber"] = asn;
+            written["archiveNumberPrefix"] = meta.ArchiveNumberPrefix ?? NumberRange.DefaultPrefix;
         }
 
         Put(written, "invoiceNumber", meta.InvoiceNumber);

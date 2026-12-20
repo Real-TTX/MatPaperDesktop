@@ -12,6 +12,7 @@ internal sealed class LibrarySession : IDisposable
     private readonly SemaphoreSlim _changeGate = new(1, 1);
     private LibraryCatalog _catalog = new();
     private IReadOnlyList<SavedSearch> _searches = [];
+    private IReadOnlyList<NumberRange> _numberRanges = NumberRange.Standard;
 
     public LibrarySession(Library library, IDocumentSource source)
     {
@@ -32,16 +33,23 @@ internal sealed class LibrarySession : IDisposable
 
     public IReadOnlyList<SavedSearch> Searches => Volatile.Read(ref _searches);
 
-    /// <summary>Reads catalog and saved searches again (after a scan or a change of another computer).</summary>
+    /// <summary>The number ranges the library lists, the default one first (<see cref="NumberRangeService.ListOf"/> adds letters only documents use).</summary>
+    public IReadOnlyList<NumberRange> NumberRanges => Volatile.Read(ref _numberRanges);
+
+    /// <summary>Reads catalog, number ranges and saved searches again (after a scan or a change of another computer).</summary>
     public async Task ReloadAsync(CancellationToken cancellationToken)
     {
         var catalog = await Source.LoadCatalogAsync(cancellationToken);
         var searches = await Source.LoadSearchesAsync(cancellationToken);
+        var ranges = await Source.LoadNumberRangesAsync(cancellationToken);
         Volatile.Write(ref _catalog, catalog);
         Volatile.Write(ref _searches, searches);
+        Volatile.Write(ref _numberRanges, ranges);
     }
 
     public void SetCatalog(LibraryCatalog catalog) => Volatile.Write(ref _catalog, catalog);
+
+    public void SetNumberRanges(IReadOnlyList<NumberRange> ranges) => Volatile.Write(ref _numberRanges, ranges);
 
     public void SetSearches(IReadOnlyList<SavedSearch> searches) => Volatile.Write(ref _searches, searches);
 

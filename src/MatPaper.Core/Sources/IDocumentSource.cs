@@ -154,42 +154,51 @@ internal interface IDocumentSource : IDisposable
 
     /// <summary>Waves a document of the inbox away (<paramref name="ignored"/>) or brings it back into the inbox.</summary>
     Task<DocumentRecord> SetIgnoredAsync(DocumentIndex index, DocumentRecord document, bool ignored, CancellationToken cancellationToken) =>
-        throw new BusinessException("Diese Bibliothek kennt keine ignorierten Dokumente.");
+        throw new BusinessException(T("Diese Bibliothek kennt keine ignorierten Dokumente.", "This library has no ignored documents."));
 
     /// <summary>Analyses a document again (the empty fields, all with <paramref name="overwrite"/>).</summary>
     Task<DocumentRecord> AnalyzeAsync(DocumentIndex index, DocumentRecord document, bool overwrite, CancellationToken cancellationToken) =>
-        throw new BusinessException("Diese Bibliothek analysiert Dokumente nicht selbst.");
+        throw new BusinessException(T("Diese Bibliothek analysiert Dokumente nicht selbst.", "This library doesn’t analyze documents itself."));
 
     /// <summary>Starts the text recognition of a found file nobody started yet.</summary>
     Task<DocumentRecord> StartRecognitionAsync(DocumentIndex index, DocumentRecord document, CancellationToken cancellationToken) =>
-        throw new BusinessException("Diese Bibliothek liest Texte nicht selbst.");
+        throw new BusinessException(T("Diese Bibliothek liest Texte nicht selbst.", "This library doesn’t read texts itself."));
 
     Task<InboxProposals> GetProposalsAsync(DocumentRecord document, CancellationToken cancellationToken) => Task.FromResult(InboxProposals.None);
 
     /// <summary>Saves a new (<paramref name="originalName"/> null) or changed name of the catalog in the library itself (<see cref="CatalogKeepsDocuments"/>).</summary>
     Task SaveCatalogEntryAsync(DocumentIndex index, CatalogKind kind, string? originalName, CatalogFileEntry entry, CancellationToken cancellationToken) =>
-        throw new BusinessException("Diese Bibliothek speichert ihre Namen in catalog.json.");
+        throw new BusinessException(T("Diese Bibliothek speichert ihre Namen in catalog.json.", "This library keeps its names in catalog.json."));
 
     Task DeleteCatalogEntryAsync(DocumentIndex index, CatalogKind kind, string name, CancellationToken cancellationToken) =>
-        throw new BusinessException("Diese Bibliothek speichert ihre Namen in catalog.json.");
+        throw new BusinessException(T("Diese Bibliothek speichert ihre Namen in catalog.json.", "This library keeps its names in catalog.json."));
 
     Task<IReadOnlyList<ShareLink>> ListShareLinksAsync(DocumentRecord document, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ShareLink>>([]);
 
     Task<ShareLink> CreateShareLinkAsync(DocumentRecord document, DateTimeOffset? expires, CancellationToken cancellationToken) =>
-        throw new BusinessException("Diese Bibliothek kennt keine öffentlichen Links.");
+        throw new BusinessException(T("Diese Bibliothek kennt keine öffentlichen Links.", "This library has no public links."));
 
-    Task DeleteShareLinkAsync(string linkId, CancellationToken cancellationToken) => throw new BusinessException("Diese Bibliothek kennt keine öffentlichen Links.");
+    Task DeleteShareLinkAsync(string linkId, CancellationToken cancellationToken) => throw new BusinessException(T("Diese Bibliothek kennt keine öffentlichen Links.", "This library has no public links."));
 
-    /// <summary>The next free archive number (a folder library: one behind the highest its documents have).</summary>
-    Task<ArchiveNumber> NextArchiveNumberAsync(DocumentIndex index, CancellationToken cancellationToken)
+    /// <summary>The number ranges of the archive numbers, the default one first (never empty).</summary>
+    Task<IReadOnlyList<NumberRange>> LoadNumberRangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Whether the number ranges are changed here (a folder library; MatPaper's are changed there).</summary>
+    bool CanEditNumberRanges => false;
+
+    Task SaveNumberRangesAsync(IReadOnlyList<NumberRange> ranges, CancellationToken cancellationToken) =>
+        throw new BusinessException(T("Die Nummernkreise werden auf dem MatPaper-Server geändert.", "The number ranges are changed on the MatPaper server."));
+
+    /// <summary>The next free archive number of a number range (a folder library: one behind the highest its documents have).</summary>
+    Task<ArchiveNumber> NextArchiveNumberAsync(DocumentIndex index, NumberRange range, CancellationToken cancellationToken)
     {
-        var next = index.MaxArchiveNumber() + 1;
-        return Task.FromResult(new ArchiveNumber(next, next.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var next = index.MaxArchiveNumber(range.Prefix) + 1;
+        return Task.FromResult(new ArchiveNumber(next, range.Readable(next)));
     }
 
     /// <summary>Saves the original XML of an imported e-invoice (<see cref="RemoteFacts.HasXml"/>) into a file.</summary>
     Task SaveEInvoiceXmlAsync(DocumentRecord document, string targetPath, CancellationToken cancellationToken) =>
-        throw new BusinessException("Zu diesem Dokument gibt es keine E-Rechnung als XML.");
+        throw new BusinessException(T("Zu diesem Dokument gibt es keine E-Rechnung als XML.", "There is no e-invoice XML for this document."));
 }
 
 /// <summary>The library refused a file it would have added: its content is blocked there, or it has it already (MatPaper decides that itself).</summary>
