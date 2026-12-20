@@ -127,11 +127,12 @@ public static class ExportService
             taken[entry.Path] = entry.Key;
         }
 
+        var ranges = NumberRangeService.List();
         var planned = new List<(DocumentRecord Document, string Key, string Path)>();
         foreach (var document in documents)
         {
             var key = KeyOf(document);
-            var path = Free(PathTemplate.Build(template, document.Meta, document.EffectiveDate, document.FileName), key, taken);
+            var path = Free(PathTemplate.Build(template, document.Meta, document.EffectiveDate, document.FileName, ranges), key, taken);
             taken[path] = key;
             planned.Add((document, key, path));
         }
@@ -342,7 +343,7 @@ public static class ExportService
             text.AppendLine(string.Join(';', new[]
             {
                 file, document.DisplayTitle, document.EffectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meta.Correspondent, meta.DocumentType,
-                meta.Project, string.Join(", ", meta.Tags), meta.ArchiveSerialNumber?.ToString(CultureInfo.InvariantCulture), meta.InvoiceNumber,
+                meta.Project, string.Join(", ", meta.Tags), meta.ArchiveSerialNumber is { } number ? NumberRangeService.Text(meta.ArchiveNumberPrefix, number) : null, meta.InvoiceNumber,
                 meta.NetAmount?.ToString("0.00", German), meta.TaxAmount?.ToString("0.00", German), meta.GrossAmount?.ToString("0.00", German), meta.Currency,
                 meta.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meta.Reviewed ? "ja" : "nein",
                 document.AddedDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), meta.OriginalFileName, document.ContentHash,

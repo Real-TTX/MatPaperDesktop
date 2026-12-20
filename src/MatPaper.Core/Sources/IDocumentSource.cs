@@ -180,11 +180,20 @@ internal interface IDocumentSource : IDisposable
 
     Task DeleteShareLinkAsync(string linkId, CancellationToken cancellationToken) => throw new BusinessException(T("Diese Bibliothek kennt keine öffentlichen Links.", "This library has no public links."));
 
-    /// <summary>The next free archive number (a folder library: one behind the highest its documents have).</summary>
-    Task<ArchiveNumber> NextArchiveNumberAsync(DocumentIndex index, CancellationToken cancellationToken)
+    /// <summary>The number ranges of the archive numbers, the default one first (never empty).</summary>
+    Task<IReadOnlyList<NumberRange>> LoadNumberRangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Whether the number ranges are changed here (a folder library; MatPaper's are changed there).</summary>
+    bool CanEditNumberRanges => false;
+
+    Task SaveNumberRangesAsync(IReadOnlyList<NumberRange> ranges, CancellationToken cancellationToken) =>
+        throw new BusinessException(T("Die Nummernkreise werden auf dem MatPaper-Server geändert.", "The number ranges are changed on the MatPaper server."));
+
+    /// <summary>The next free archive number of a number range (a folder library: one behind the highest its documents have).</summary>
+    Task<ArchiveNumber> NextArchiveNumberAsync(DocumentIndex index, NumberRange range, CancellationToken cancellationToken)
     {
-        var next = index.MaxArchiveNumber() + 1;
-        return Task.FromResult(new ArchiveNumber(next, next.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var next = index.MaxArchiveNumber(range.Prefix) + 1;
+        return Task.FromResult(new ArchiveNumber(next, range.Readable(next)));
     }
 
     /// <summary>Saves the original XML of an imported e-invoice (<see cref="RemoteFacts.HasXml"/>) into a file.</summary>

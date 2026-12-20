@@ -251,6 +251,36 @@ public sealed class WindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_number_range_is_added_in_the_library_form()
+    {
+        await _data.OpenSamplesAsync();
+        var window = await TestData.WindowAsync();
+        window.ShowLibraryForm(LibraryService.Current!.Id);
+        await TestData.SettleAsync();
+        var form = window.LibraryForm;
+        Assert.True(form.NumbersTab.IsVisible);
+        var used = Assert.Single(form.RangeEditor.Rows);
+        Assert.True(used.Letters.IsReadOnly); // the sample letters have ASN numbers
+        Assert.False(used.Remove.IsEnabled);
+
+        void Click(Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Click(form.RangeEditor.AddButton);
+        var added = form.RangeEditor.Rows.Last();
+        added.Letters.Text = "R2";
+        added.Purpose.Text = "Rechnungen";
+        Click(form.SaveButton);
+        await TestData.SettleAsync();
+        Assert.Same(form.NumbersTab, form.Tabs.SelectedItem); // the error at the field on its tab
+
+        added.Letters.Text = "RE";
+        Click(added.Up);
+        Click(form.SaveButton);
+        await TestData.UntilAsync(() => NumberRangeService.List().Count == 2, "the range saved");
+        Assert.Equal(["RE – Rechnungen", "ASN"], NumberRangeService.List().Select(range => range.ListText()));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Ctrl_2_shows_the_inbox_and_escape_goes_back()
     {
         await _data.OpenSamplesAsync();
@@ -277,6 +307,7 @@ public sealed class WindowTests : IDisposable
         window.ShowLibraryForm(null);
         await TestData.SettleAsync();
         var form = window.LibraryForm;
+        Assert.False(form.NumbersTab.IsVisible); // the number ranges lie in the open folder library
         form.KindCards.SelectedKey = "matpaper";
         form.Tabs.SelectedIndex = 1;
         form.ServerUrlBox.Text = Tests.FakeMatPaper.Server;

@@ -24,6 +24,9 @@ public sealed record DocumentInput
 
     public long? ArchiveSerialNumber { get; init; }
 
+    /// <summary>The letters of the number range (null: the one the document has, else the default one).</summary>
+    public string? ArchiveNumberPrefix { get; init; }
+
     public string? InvoiceNumber { get; init; }
 
     public decimal? NetAmount { get; init; }
@@ -125,7 +128,7 @@ public static class DocumentService
         }
 
         var meta = ToMeta(document, input);
-        return Files.PathTemplate.Build(session.Library.PathTemplate, meta, meta.Date ?? document.EffectiveDate, document.FileName);
+        return Files.PathTemplate.Build(session.Library.PathTemplate, meta, meta.Date ?? document.EffectiveDate, document.FileName, NumberRangeService.ListOf(session));
     }
 
     /// <summary>Saves what a person entered (checked here, whatever the form allowed) and returns the document as it is now.</summary>
@@ -335,8 +338,8 @@ public static class DocumentService
         }
     }
 
-    /// <summary>The next free archive number of the library ("Nächste freie Nummer").</summary>
-    public static async Task<ArchiveNumber> NextArchiveNumberAsync(CancellationToken cancellationToken = default)
+    /// <summary>The next free archive number of a number range ("Nächste freie Nummer"; without letters of the default range).</summary>
+    public static async Task<ArchiveNumber> NextArchiveNumberAsync(string? prefix = null, CancellationToken cancellationToken = default)
     {
         var session = LibraryService.RequireSession();
         if (!session.Source.HasArchiveNumbers)
@@ -346,7 +349,7 @@ public static class DocumentService
 
         try
         {
-            return await session.Source.NextArchiveNumberAsync(session.Index, cancellationToken);
+            return await session.Source.NextArchiveNumberAsync(session.Index, NumberRange.Of(NumberRangeService.ListOf(session), prefix), cancellationToken);
         }
         catch (Platform.StorageException ex)
         {
@@ -674,6 +677,11 @@ public static class DocumentService
             throw new BusinessException(T("Die Archivnummer ist eine Zahl ab 1.", "The archive number is a number from 1 up."), nameof(DocumentInput.ArchiveSerialNumber));
         }
 
+        if (input.ArchiveSerialNumber is not null && input.ArchiveNumberPrefix is { Length: > 0 } prefix && !NumberRangeService.List().Any(range => range.Is(prefix)))
+        {
+            throw new BusinessException(F("Den Nummernkreis {0} gibt es nicht.", "There is no number range {0}.", prefix), nameof(DocumentInput.ArchiveSerialNumber));
+        }
+
         if (input.Currency is { Length: > 0 } currency && (currency.Trim().Length != 3 || !currency.Trim().All(char.IsAsciiLetter)))
         {
             throw new BusinessException(T("Die Währung ist ein Code aus drei Buchstaben (EUR).", "The currency is a three-letter code (EUR)."), nameof(DocumentInput.Currency));
@@ -726,6 +734,9 @@ public static class DocumentService
             Project = Clean(input.Project),
             Tags = [.. input.Tags.Select(tag => tag.Trim()).Where(tag => tag.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase)],
             ArchiveSerialNumber = input.ArchiveSerialNumber,
+            ArchiveNumberPrefix = input.ArchiveSerialNumber is null
+                ? null
+                : NumberRange.Of(NumberRangeService.List(), Clean(input.ArchiveNumberPrefix) ?? document.Meta.ArchiveNumberPrefix).Prefix,
             InvoiceNumber = Clean(input.InvoiceNumber),
             NetAmount = net,
             TaxAmount = tax,
@@ -738,5 +749,6 @@ public static class DocumentService
 
     private static bool FilingUnchanged(DocumentMeta before, DocumentMeta after) =>
         before.Title == after.Title && before.Date == after.Date && before.Correspondent == after.Correspondent && before.DocumentType == after.DocumentType &&
-        before.Project == after.Project && before.Reviewed == after.Reviewed && before.ArchiveSerialNumber == after.ArchiveSerialNumber;
+        before.Project == after.Project && before.Reviewed == after.Reviewed && before.ArchiveSerialNumber == after.ArchiveSerialNumber &&
+        before.ArchiveNumberPrefix == after.ArchiveNumberPrefix;
 }

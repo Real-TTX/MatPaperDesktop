@@ -20,6 +20,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
     private string? _root;
     private HashSet<string>? _blocked;
     private long _blockedStamp;
+    private IReadOnlyList<NumberRange> _ranges = NumberRange.Standard;
 
     public Library Library { get; } = library;
 
@@ -384,7 +385,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
             };
             if (byTemplate && meta.Reviewed)
             {
-                target = PathTemplate.Build(Library.PathTemplate, meta, date, document.FileName);
+                target = PathTemplate.Build(Library.PathTemplate, meta, date, document.FileName, Volatile.Read(ref _ranges));
             }
 
             var journal = new List<JournalEntry>();
@@ -410,7 +411,7 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
     /// <summary>Whether a document lies where the template puts it with its metadata of now (then a change moves it along).</summary>
     private bool IsWhereTemplatePuts(DocumentRecord document)
     {
-        var expected = PathTemplate.Build(Library.PathTemplate, document.Meta, document.EffectiveDate, document.FileName);
+        var expected = PathTemplate.Build(Library.PathTemplate, document.Meta, document.EffectiveDate, document.FileName, Volatile.Read(ref _ranges));
         var stem = Path.ChangeExtension(expected, null);
         var actual = Path.ChangeExtension(document.Path, null);
 
@@ -620,6 +621,23 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
         EnsureWritable();
         LibraryFiles.WriteCatalog(RootOrThrow, catalog);
         Journal([Entry(JournalChange.Catalog, "catalog.json")]);
+    }, cancellationToken);
+
+    public bool CanEditNumberRanges => true;
+
+    public Task<IReadOnlyList<NumberRange>> LoadNumberRangesAsync(CancellationToken cancellationToken) => Task.Run(() =>
+    {
+        var ranges = LibraryFiles.ReadNumberRanges(RootOrThrow);
+        Volatile.Write(ref _ranges, ranges);
+        return ranges;
+    }, cancellationToken);
+
+    public Task SaveNumberRangesAsync(IReadOnlyList<NumberRange> ranges, CancellationToken cancellationToken) => Task.Run(() =>
+    {
+        EnsureWritable();
+        LibraryFiles.WriteNumberRanges(RootOrThrow, ranges);
+        Volatile.Write(ref _ranges, ranges);
+        Journal([Entry(JournalChange.Catalog, "number-ranges.json")]);
     }, cancellationToken);
 
     public Task<IReadOnlyList<SavedSearch>> LoadSearchesAsync(CancellationToken cancellationToken) => Task.Run(() => LibraryFiles.ReadSearches(RootOrThrow), cancellationToken);

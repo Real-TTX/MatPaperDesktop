@@ -43,6 +43,8 @@ public sealed class DocumentPage : UserControl
     private readonly NameBox _project = new(CatalogKind.Project, T("Projekt", "Project"));
     private readonly TagEditor _tags = new();
     private readonly TextBox _asn = new() { Watermark = "–" };
+    private readonly ComboBox _asnRange = new() { Width = 96, Margin = new Thickness(0, 0, 6, 0) };
+    private IReadOnlyList<NumberRange> _ranges = [];
     private readonly TextBox _net = new() { Watermark = Money(0) };
     private readonly TextBox _tax = new() { Watermark = Money(0) };
     private readonly TextBox _gross = new() { Watermark = Money(0) };
@@ -103,6 +105,7 @@ public sealed class DocumentPage : UserControl
     {
         AutomationProperties.SetName(_title, T("Titel", "Title"));
         AutomationProperties.SetName(_asn, T("Archivnummer", "Archive number"));
+        AutomationProperties.SetName(_asnRange, T("Nummernkreis", "Number range"));
         AutomationProperties.SetName(_net, T("Netto", "Net"));
         AutomationProperties.SetName(_tax, T("Steuer", "Tax"));
         AutomationProperties.SetName(_gross, T("Brutto", "Gross"));
@@ -154,7 +157,7 @@ public sealed class DocumentPage : UserControl
 
         _nextAsn.Margin = new Thickness(6, 0, 0, 0);
         _nextAsn.Click += async (_, _) => await NextArchiveNumberAsync();
-        _asnField = _fields.Add(nameof(DocumentInput.ArchiveSerialNumber), T("Archivnummer", "Archive number"), new DockPanel { Children = { Ui.Docked(_nextAsn, Dock.Right), _asn } },
+        _asnField = _fields.Add(nameof(DocumentInput.ArchiveSerialNumber), T("Archivnummer", "Archive number"), new DockPanel { Children = { Ui.Docked(_asnRange, Dock.Left), Ui.Docked(_nextAsn, Dock.Right), _asn } },
             T("Die Nummer des Papieroriginals (ASN).", "The number of the paper original (ASN)."), _generalTab);
         _projectField = _fields.Add(nameof(DocumentInput.Project), T("Projekt", "Project"), _project, tab: _generalTab);
         _generalTab.Content = new StackPanel
@@ -326,6 +329,8 @@ public sealed class DocumentPage : UserControl
 
     internal TextBox ArchiveNumberBox => _asn;
 
+    internal ComboBox NumberRangeBox => _asnRange;
+
     internal MatFormField ArchiveNumberField => _asnField;
 
     internal Button NextArchiveNumberButton => _nextAsn;
@@ -386,6 +391,9 @@ public sealed class DocumentPage : UserControl
         _project.Value = meta.Project;
         _tags.Tags = meta.Tags;
         _asn.Text = meta.ArchiveSerialNumber?.ToString(CultureInfo.InvariantCulture) ?? "";
+        _ranges = NumberRangeService.List();
+        _asnRange.ItemsSource = _ranges.Select(range => range.ListText()).ToList();
+        SelectRange(meta.ArchiveNumberPrefix);
         _net.Text = Money(meta.NetAmount);
         _tax.Text = Money(meta.TaxAmount);
         _gross.Text = Money(meta.GrossAmount);
@@ -401,6 +409,8 @@ public sealed class DocumentPage : UserControl
         _date.IsReadOnly = !canFile;
         _correspondent.IsEnabled = _type.IsEnabled = _project.IsEnabled = canFile;
         _asn.IsReadOnly = !canFile;
+        _asnRange.IsEnabled = canFile;
+        _asnRange.IsVisible = _ranges.Count > 1;
         _asnField.IsVisible = DocumentService.HasArchiveNumbers;
         _nextAsn.IsVisible = canFile;
         _projectField.Hint = DocumentService.ProjectsMustExist ? T("Nur ein Projekt, das es auf dem MatPaper-Server schon gibt – er legt Projekte nicht über ein Dokument an.", "Only a project that already exists on the MatPaper server – it doesn’t create projects from a document.") : null;
@@ -553,9 +563,14 @@ public sealed class DocumentPage : UserControl
                 _proposals.Children.Add(Proposal("user", F("Korrespondent: {0}", "Correspondent: {0}", existing), () => _correspondent.Value = existing));
             }
 
-            if (proposals.ArchiveSerialNumber is { } asn && DocumentService.HasArchiveNumbers && asn.ToString(CultureInfo.InvariantCulture) != _asn.Text)
+            if (proposals.ArchiveSerialNumber is { } asn && DocumentService.HasArchiveNumbers &&
+                (asn.ToString(CultureInfo.InvariantCulture) != _asn.Text || !NumberRange.Of(_ranges, proposals.ArchiveNumberPrefix).Is(RangePrefix)))
             {
-                _proposals.Children.Add(Proposal("tag", F("Archivnummer vom Etikett: {0}", "Archive number from the label: {0}", asn.ToString(CultureInfo.InvariantCulture)), () => _asn.Text = asn.ToString(CultureInfo.InvariantCulture)));
+                _proposals.Children.Add(Proposal("tag", F("Archivnummer vom Etikett: {0}", "Archive number from the label: {0}", NumberRangeService.Text(proposals.ArchiveNumberPrefix, asn)), () =>
+                {
+                    SelectRange(proposals.ArchiveNumberPrefix);
+                    _asn.Text = asn.ToString(CultureInfo.InvariantCulture);
+                }));
             }
         }
         catch (BusinessException exception)
@@ -626,12 +641,21 @@ public sealed class DocumentPage : UserControl
         }
     }
 
+    /// <summary>The letters of the number range that is chosen.</summary>
+    private string? RangePrefix => _asnRange.SelectedIndex is >= 0 and var index && index < _ranges.Count ? _ranges[index].Prefix : null;
+
+    private void SelectRange(string? prefix)
+    {
+        var range = NumberRange.Of(_ranges, prefix);
+        _asnRange.SelectedIndex = Math.Max(0, _ranges.ToList().FindIndex(entry => entry.Is(range.Prefix)));
+    }
+
     private async Task NextArchiveNumberAsync()
     {
         _fields.Clear();
         try
         {
-            _asn.Text = (await DocumentService.NextArchiveNumberAsync()).Number.ToString(CultureInfo.InvariantCulture);
+            _asn.Text = (await DocumentService.NextArchiveNumberAsync(RangePrefix)).Number.ToString(CultureInfo.InvariantCulture);
         }
         catch (BusinessException exception)
         {
@@ -994,6 +1018,7 @@ public sealed class DocumentPage : UserControl
             Project = _project.Value,
             Tags = _tags.Tags,
             ArchiveSerialNumber = asn,
+            ArchiveNumberPrefix = RangePrefix,
             InvoiceNumber = _invoiceNumber.Text,
             NetAmount = net,
             TaxAmount = tax,

@@ -202,6 +202,8 @@ public sealed class LibraryForm : UserControl
     private readonly TabItem _generalTab = new() { Header = T("Allgemein", "General") };
     private readonly TabItem _connectionTab = new() { Header = T("Verbindung", "Connection") };
     private readonly TabItem _filingTab = new() { Header = T("Ablage", "Filing") };
+    private readonly TabItem _numbersTab = new() { Header = T("Archivnummern", "Archive numbers") };
+    private readonly NumberRangeEditor _ranges = new();
     private readonly TextBox _name = new();
     private readonly ChoiceCards _kind = new(T("Art", "Kind"), [
         new CardChoice("folder", "hard-drive", T("Ordner", "Folder"), T("Ein Ordner auf diesem Computer oder einem Laufwerk.", "A folder on this computer or a drive.")),
@@ -321,9 +323,13 @@ public sealed class LibraryForm : UserControl
             },
         };
 
+        _numbersTab.Content = _fields.Add(nameof(NumberRange), T("Nummernkreise", "Number ranges"), _ranges,
+            T("Jeder Nummernkreis hat eigene Buchstaben und zählt für sich: ASN 00017 und RE 00017 sind zwei Papiere. Der erste ist vorgewählt. Sie gehören zur Bibliothek und gelten auf jedem Computer.", "Every number range has letters of its own and counts for itself: ASN 00017 and RE 00017 are two papers. The first one is preselected. They belong to the library and apply on every computer."), _numbersTab);
+
         _tabs.Items.Add(_generalTab);
         _tabs.Items.Add(_connectionTab);
         _tabs.Items.Add(_filingTab);
+        _tabs.Items.Add(_numbersTab);
         _save.IsDefault = true;
         _save.Click += async (_, _) => await SaveAsync();
         _back.Click += (_, _) => Ui.MainOf(this)?.GoBack();
@@ -360,6 +366,10 @@ public sealed class LibraryForm : UserControl
     internal TabControl Tabs => _tabs;
 
     internal Button SaveButton => _save;
+
+    internal TabItem NumbersTab => _numbersTab;
+
+    internal NumberRangeEditor RangeEditor => _ranges;
 
     internal TextBox ServerUrlBox => _serverUrl;
 
@@ -422,6 +432,10 @@ public sealed class LibraryForm : UserControl
         SetSignInLabel(signedIn ? T("Neu anmelden", "Sign in again") : T("Im Browser anmelden", "Sign in in the browser"));
         _template.Text = library?.PathTemplate ?? Library.DefaultPathTemplate;
         _delete.IsVisible = library is not null;
+
+        // the number ranges lie in the library: only of the open one, and MatPaper's are changed there
+        _numbersTab.IsVisible = library is not null && LibraryService.Current?.Id == library.Id && NumberRangeService.CanEdit;
+        _ranges.Ranges = _numbersTab.IsVisible ? NumberRangeService.List() : [];
         _save.IsEnabled = _delete.IsEnabled = !AccessPolicy.IsConfigurationLocked;
         if (AccessPolicy.IsConfigurationLocked)
         {
@@ -547,6 +561,11 @@ public sealed class LibraryForm : UserControl
         };
         try
         {
+            if (_numbersTab.IsVisible)
+            {
+                await NumberRangeService.SaveAsync(_ranges.Ranges);
+            }
+
             var library = LibraryService.Save(input);
             _password.Text = "";
             _token = null;

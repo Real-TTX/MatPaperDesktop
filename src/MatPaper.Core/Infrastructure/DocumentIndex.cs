@@ -14,12 +14,12 @@ namespace MatPaper.Core.Infrastructure;
 internal sealed class DocumentIndex : IDisposable
 {
     /// <summary>Raised when the shape of the index changes: an older index is dropped and the library read again.</summary>
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     private const string Columns =
         "Id, Path, RemoteId, Size, FileModified, SidecarModified, ContentType, PageCount, ContentHash, AddedDate, Token, Title, DocumentDate, Correspondent, " +
         "DocumentType, Project, Tags, Reviewed, OriginalFileName, ArchiveSerialNumber, InvoiceNumber, NetAmount, TaxAmount, GrossAmount, Currency, DueDate, " +
-        "IsEInvoice, HasText, Views, Remote";
+        "IsEInvoice, HasText, Views, Remote, ArchiveNumberPrefix";
 
     private readonly Lock _gate = new();
     private readonly SqliteConnection _connection;
@@ -242,13 +242,31 @@ internal sealed class DocumentIndex : IDisposable
         }
     }
 
-    /// <summary>The highest archive number a document has (0: none) – "Nächste freie Nummer" of a folder library.</summary>
-    public long MaxArchiveNumber()
+    /// <summary>The highest archive number a document has in a number range (0: none) – "Nächste freie Nummer" of a folder library.</summary>
+    public long MaxArchiveNumber(string prefix)
     {
         lock (_gate)
         {
-            using var command = Command("SELECT COALESCE(MAX(ArchiveSerialNumber), 0) FROM Document");
+            using var command = Command("SELECT COALESCE(MAX(ArchiveSerialNumber), 0) FROM Document WHERE ArchiveNumberPrefix = $prefix COLLATE NOCASE");
+            command.Parameters.AddWithValue("$prefix", prefix);
             return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>The letters of the archive numbers the documents have.</summary>
+    public List<string> ArchiveNumberPrefixes()
+    {
+        lock (_gate)
+        {
+            using var command = Command("SELECT DISTINCT ArchiveNumberPrefix COLLATE NOCASE FROM Document WHERE ArchiveSerialNumber IS NOT NULL AND ArchiveNumberPrefix <> '' ORDER BY 1");
+            using var reader = command.ExecuteReader();
+            var prefixes = new List<string>();
+            while (reader.Read())
+            {
+                prefixes.Add(reader.GetString(0));
+            }
+
+            return prefixes;
         }
     }
 
@@ -448,7 +466,7 @@ internal sealed class DocumentIndex : IDisposable
     {
         using (var command = Command("""
             UPDATE Document SET SidecarModified = $sidecar, Token = $token, Title = $title, DocumentDate = $date, Correspondent = $correspondent,
-                DocumentType = $type, Project = $project, Tags = $tags, Reviewed = $reviewed, OriginalFileName = $original, ArchiveSerialNumber = $asn,
+                DocumentType = $type, Project = $project, Tags = $tags, Reviewed = $reviewed, OriginalFileName = $original, ArchiveSerialNumber = $asn, ArchiveNumberPrefix = $asnPrefix,
                 InvoiceNumber = $invoice, NetAmount = $net, TaxAmount = $tax, GrossAmount = $gross, Currency = $currency, DueDate = $due, IsEInvoice = $einvoice
             WHERE Id = $id
             """, transaction))
@@ -465,6 +483,7 @@ internal sealed class DocumentIndex : IDisposable
             command.Parameters.AddWithValue("$reviewed", meta.Reviewed ? 1 : 0);
             command.Parameters.AddWithValue("$original", meta.OriginalFileName ?? "");
             command.Parameters.AddWithValue("$asn", (object?)meta.ArchiveSerialNumber ?? DBNull.Value);
+            command.Parameters.AddWithValue("$asnPrefix", meta.ArchiveSerialNumber is null ? "" : meta.ArchiveNumberPrefix ?? "");
             command.Parameters.AddWithValue("$invoice", meta.InvoiceNumber ?? "");
             command.Parameters.AddWithValue("$net", Money(meta.NetAmount));
             command.Parameters.AddWithValue("$tax", Money(meta.TaxAmount));
@@ -603,7 +622,9 @@ internal sealed class DocumentIndex : IDisposable
         var usesText = MatchExpression(filter.Text) is not null;
         if (usesText)
         {
-            parts.Add("d.Id IN (SELECT rowid FROM DocumentText WHERE DocumentText MATCH $match)");
+            // a label (RE 00017, re17) finds its paper as well as the words
+            const string Words = "d.Id IN (SELECT rowid FROM DocumentText WHERE DocumentText MATCH $match)";
+            parts.Add(NumberRange.ParseLabel(filter.Text) is null ? Words : $"({Words} OR (d.ArchiveSerialNumber = $asn AND d.ArchiveNumberPrefix = $asnPrefix COLLATE NOCASE))");
         }
 
         return (string.Join(" AND ", parts), usesText);
@@ -650,6 +671,11 @@ internal sealed class DocumentIndex : IDisposable
         if (MatchExpression(filter.Text) is { } match)
         {
             command.Parameters.AddWithValue("$match", match);
+            if (NumberRange.ParseLabel(filter.Text) is { } label)
+            {
+                command.Parameters.AddWithValue("$asn", label.Number);
+                command.Parameters.AddWithValue("$asnPrefix", label.Prefix);
+            }
         }
     }
 
@@ -737,6 +763,7 @@ internal sealed class DocumentIndex : IDisposable
             Reviewed = reader.GetInt32(17) != 0,
             OriginalFileName = Name(reader, 18),
             ArchiveSerialNumber = reader.IsDBNull(19) ? null : reader.GetInt64(19),
+            ArchiveNumberPrefix = Name(reader, 30),
             InvoiceNumber = Name(reader, 20),
             NetAmount = Amount(reader, 21),
             TaxAmount = Amount(reader, 22),
@@ -764,6 +791,13 @@ internal sealed class DocumentIndex : IDisposable
             {
                 // version 2 knows MatPaper's lists and facts: two columns more, the rest (and the texts read) stays
                 using var migrate = Command("ALTER TABLE Document ADD COLUMN Views INTEGER NOT NULL DEFAULT 0; ALTER TABLE Document ADD COLUMN Remote TEXT NOT NULL DEFAULT '';");
+                migrate.ExecuteNonQuery();
+            }
+
+            if (current is 1 or 2)
+            {
+                // version 3 knows the number ranges; a metadata file with a number may say its letters already, so the next scan reads it again
+                using var migrate = Command("ALTER TABLE Document ADD COLUMN ArchiveNumberPrefix TEXT NOT NULL DEFAULT ''; UPDATE Document SET SidecarModified = 0 WHERE ArchiveSerialNumber IS NOT NULL;");
                 migrate.ExecuteNonQuery();
             }
             else if (current != 0 && current != SchemaVersion)
@@ -797,6 +831,7 @@ internal sealed class DocumentIndex : IDisposable
                 Reviewed INTEGER NOT NULL DEFAULT 0,
                 OriginalFileName TEXT NOT NULL DEFAULT '',
                 ArchiveSerialNumber INTEGER NULL,
+                ArchiveNumberPrefix TEXT NOT NULL DEFAULT '',
                 InvoiceNumber TEXT NOT NULL DEFAULT '',
                 NetAmount TEXT NULL,
                 TaxAmount TEXT NULL,

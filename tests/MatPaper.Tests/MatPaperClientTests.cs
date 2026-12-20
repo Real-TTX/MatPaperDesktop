@@ -429,6 +429,36 @@ public sealed class MatPaperClientTests : IDisposable
     }
 
     [Fact]
+    public async Task The_number_ranges_are_matpapers()
+    {
+        _server.UseCurrentMatPaper().UseNumberRanges();
+        await OpenAsync();
+        Assert.Equal([new NumberRange("ASN"), new NumberRange("RE", "Rechnungen", 4)], NumberRangeService.List());
+        Assert.False(NumberRangeService.CanEdit);
+        Assert.Equal("ASN 00118", (await DocumentService.NextArchiveNumberAsync()).Text);
+        Assert.Equal("RE 0007", (await DocumentService.NextArchiveNumberAsync("RE")).Text);
+
+        // the number goes with its letters, and stays in its range when nobody says otherwise
+        var document = Find("Stromabrechnung 2025")!;
+        document = await DocumentService.SaveAsync(Input(document) with { ArchiveSerialNumber = 7, ArchiveNumberPrefix = "RE" });
+        Assert.Equal((7L, "RE"), (document.Meta.ArchiveSerialNumber, document.Meta.ArchiveNumberPrefix));
+        Assert.Equal("RE", (string?)_server.Document("Stromabrechnung 2025")["archiveNumberPrefix"]);
+        document = await DocumentService.SaveAsync(Input(document) with { ArchiveSerialNumber = 8 });
+        Assert.Equal("RE", document.Meta.ArchiveNumberPrefix);
+
+        var unknown = await Assert.ThrowsAsync<BusinessException>(() => DocumentService.SaveAsync(Input(document) with { ArchiveSerialNumber = 9, ArchiveNumberPrefix = "KV" }));
+        Assert.Equal(nameof(DocumentInput.ArchiveSerialNumber), unknown.Field);
+        await Assert.ThrowsAsync<BusinessException>(() => NumberRangeService.SaveAsync([new NumberRange("ASN")]));
+    }
+
+    private static DocumentInput Input(DocumentRecord document) => new()
+    {
+        Id = document.Id, Title = document.Meta.Title, Date = document.Meta.Date, Correspondent = document.Meta.Correspondent, DocumentType = document.Meta.DocumentType,
+        Project = document.Meta.Project, Tags = document.Meta.Tags, ArchiveSerialNumber = document.Meta.ArchiveSerialNumber, InvoiceNumber = document.Meta.InvoiceNumber,
+        NetAmount = document.Meta.NetAmount, TaxAmount = document.Meta.TaxAmount, GrossAmount = document.Meta.GrossAmount, Currency = document.Meta.Currency, DueDate = document.Meta.DueDate,
+    };
+
+    [Fact]
     public async Task An_upload_brings_its_title_and_makes_new_names()
     {
         _server.UseCurrentMatPaper();

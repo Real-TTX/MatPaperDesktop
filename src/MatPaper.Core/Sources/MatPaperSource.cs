@@ -20,7 +20,8 @@ namespace MatPaper.Core.Sources;
 /// keep/refile when taking over, processing, owner, common area and rights of each document.</item>
 /// <item><c>trash</c>: MatPaper's bin (list, restore – it is never emptied); <c>block</c>: delete and block, the blocklist for an administrator.</item>
 /// <item><c>names</c>: correspondents, tags, document types (administrators) and projects with all their fields; <c>share</c>: public links;
-/// <c>upload-filing</c>: title and <c>createNames</c> of an upload; <c>archiveNumbers</c>: whether documents have archive numbers.</item>
+/// <c>upload-filing</c>: title and <c>createNames</c> of an upload; <c>archiveNumbers</c>: whether documents have archive numbers;
+/// <c>number-ranges</c>: in which number ranges they count (an older MatPaper has the one of <c>archiveNumbers.prefix</c>).</item>
 /// </list>
 /// Saved searches of a MatPaper library are kept on this computer.
 /// </summary>
@@ -38,6 +39,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
     private MatPaperClient? _client;
     private MatPaperAccount? _account;
     private LibraryCatalog _catalog = new();
+    private IReadOnlyList<NumberRange> _ranges = NumberRange.Standard;
 
     public Library Library { get; } = library;
 
@@ -96,6 +98,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         _client?.Dispose();
         _client = MatPaperClient.Create(Library.ServerUrl, apiKey);
         _account = await _client.GetAccountAsync(cancellationToken);
+        _ranges = RangesOf(_account);
     }
 
     // ---- Keeping the index in step ---------------------------------------------------------------------------------------------------------------------
@@ -352,9 +355,13 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         CancellationToken cancellationToken)
     {
         var before = document.Meta;
+
+        // a document the index took before there were ranges has no letters: the default range
+        var numberChanged = before.ArchiveSerialNumber != meta.ArchiveSerialNumber ||
+                            (meta.ArchiveSerialNumber is not null && !NumberRange.Of(_ranges, before.ArchiveNumberPrefix).Is(NumberRange.Of(_ranges, meta.ArchiveNumberPrefix).Prefix));
         var filingChanged = before.Title != meta.Title || before.Date != meta.Date || before.Correspondent != meta.Correspondent ||
                             before.DocumentType != meta.DocumentType || before.Project != meta.Project || before.Reviewed != meta.Reviewed ||
-                            before.ArchiveSerialNumber != meta.ArchiveSerialNumber;
+                            numberChanged;
         if (filingChanged && !CanChangeFiling)
         {
             throw new BusinessException(T("Titel, Datum, Korrespondent, Typ, Projekt und Eingang werden bei dieser Version des MatPaper-Servers dort im Browser geändert.", "With this version of the MatPaper server, title, date, correspondent, type, project and inbox are changed there in the browser."));
@@ -397,9 +404,13 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
                 filingFields["project"] = meta.Project;
             }
 
-            if (before.ArchiveSerialNumber != meta.ArchiveSerialNumber)
+            if (numberChanged)
             {
                 filingFields["archiveSerialNumber"] = meta.ArchiveSerialNumber;
+                if (meta.ArchiveSerialNumber is not null && _account is { HasNumberRanges: true })
+                {
+                    filingFields["archiveNumberPrefix"] = meta.ArchiveNumberPrefix;
+                }
             }
 
             if (before.Reviewed != meta.Reviewed)
@@ -482,7 +493,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         }
 
         var answer = await Refused(() => Client.GetSuggestionsAsync(RemoteId(document), cancellationToken));
-        return new InboxProposals([.. answer.Correspondents ?? []], answer.ExistingCorrespondent?.Name, answer.ArchiveSerialNumber);
+        return new InboxProposals([.. answer.Correspondents ?? []], answer.ExistingCorrespondent?.Name, answer.ArchiveSerialNumber, answer.ArchiveNumberPrefix);
     }
 
     public async Task<IReadOnlyList<StorageLocation>> ListStorageLocationsAsync(CancellationToken cancellationToken)
@@ -833,7 +844,25 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
 
     private static ShareLink ToLink(MatPaperShareLink link) => new(link.Id.ToString(CultureInfo.InvariantCulture), link.Url, link.Expires, link.Created);
 
-    public async Task<ArchiveNumber> NextArchiveNumberAsync(DocumentIndex index, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<NumberRange>> LoadNumberRangesAsync(CancellationToken cancellationToken)
+    {
+        // an administrator may have added one since the library was opened
+        if (_account is { HasNumberRanges: true })
+        {
+            _account = await Client.GetAccountAsync(cancellationToken);
+        }
+
+        return _ranges = RangesOf(_account);
+    }
+
+    private static IReadOnlyList<NumberRange> RangesOf(MatPaperAccount? account) => account?.ArchiveNumbers switch
+    {
+        { Ranges: { Count: > 0 } ranges } => [.. ranges.Select(range => new NumberRange(range.Prefix, range.Name ?? "", range.Digits))],
+        { Prefix: { Length: > 0 } prefix } numbers => [new NumberRange(prefix, "", numbers.Digits)],
+        _ => NumberRange.Standard,
+    };
+
+    public async Task<ArchiveNumber> NextArchiveNumberAsync(DocumentIndex index, NumberRange range, CancellationToken cancellationToken)
     {
         if (!HasArchiveNumbers)
         {
@@ -843,11 +872,11 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         if (_account?.ArchiveNumbers is null)
         {
             // a MatPaper from before the endpoint: one behind the highest number this computer knows
-            var next = index.MaxArchiveNumber() + 1;
+            var next = index.MaxArchiveNumber("") + 1;
             return new ArchiveNumber(next, next.ToString(CultureInfo.InvariantCulture));
         }
 
-        var answer = await Refused(() => Client.GetNextArchiveNumberAsync(cancellationToken), "archiveNumbers", "ArchiveSerialNumber");
+        var answer = await Refused(() => Client.GetNextArchiveNumberAsync(_account.HasNumberRanges ? range.Prefix : null, cancellationToken), "archiveNumbers", "ArchiveSerialNumber");
         return new ArchiveNumber(answer.Number, answer.Text ?? answer.Number.ToString(CultureInfo.InvariantCulture));
     }
 
@@ -919,6 +948,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
             Reviewed = item.Review == "reviewed",
             OriginalFileName = item.FileName,
             ArchiveSerialNumber = item.ArchiveSerialNumber,
+            ArchiveNumberPrefix = item.ArchiveSerialNumber is null ? null : item.ArchiveNumberPrefix,
             InvoiceNumber = item.Invoice?.Number,
             NetAmount = item.Invoice?.Net,
             TaxAmount = item.Invoice?.Tax,
@@ -1001,6 +1031,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         ["type"] = "DocumentType",
         ["project"] = "Project",
         ["archiveSerialNumber"] = "ArchiveSerialNumber",
+        ["archiveNumberPrefix"] = "ArchiveSerialNumber",
         ["gross"] = "GrossAmount",
         ["net"] = "NetAmount",
         ["tax"] = "TaxAmount",

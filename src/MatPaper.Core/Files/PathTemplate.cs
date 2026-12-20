@@ -18,8 +18,11 @@ public static class PathTemplate
 
     private static readonly char[] InvalidSegmentChars = ['<', '>', ':', '"', '|', '?', '*'];
 
-    /// <summary>The path of a document in the library (<c>/</c> between folders, no leading slash).</summary>
-    public static string Build(string template, DocumentMeta meta, DateOnly date, string fileName)
+    /// <summary>
+    /// The path of a document in the library (<c>/</c> between folders, no leading slash). <paramref name="ranges"/>: the number ranges of the library, for the
+    /// digits of <c>{Asn}</c>.
+    /// </summary>
+    public static string Build(string template, DocumentMeta meta, DateOnly date, string fileName, IReadOnlyList<NumberRange>? ranges = null)
     {
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         var title = string.IsNullOrWhiteSpace(meta.Title) ? Path.GetFileNameWithoutExtension(meta.OriginalFileName ?? fileName) : meta.Title;
@@ -32,7 +35,7 @@ public static class PathTemplate
             ["{Date}"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["{Title}"] = SanitizeTokenValue(string.IsNullOrWhiteSpace(title) ? NoTitle : title),
             ["{Ext}"] = SanitizeTokenValue(extension),
-            ["{Asn}"] = meta.ArchiveSerialNumber is { } number ? $"ASN{number:00000}" : "",
+            ["{Asn}"] = meta.ArchiveSerialNumber is { } number ? NumberRange.Of(ranges ?? NumberRange.Standard, meta.ArchiveNumberPrefix).Code(number) : "",
             ["{Id}"] = meta.Token is { } id ? id.ToString("N")[..8] : "",
             ["{Token}"] = meta.Token is { } whole ? whole.ToString("N") : "",
         };

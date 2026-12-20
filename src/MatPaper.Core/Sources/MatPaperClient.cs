@@ -44,12 +44,18 @@ public sealed record MatPaperAccount(long Id, string Username, string DisplayNam
     /// <summary>MatPaper sends a document by mail (<c>GET mail</c>, <c>POST documents/{id}/mail</c>): its MatSMTP or its MatCloud.</summary>
     public bool CanMail => Has("mail");
 
+    /// <summary>Archive numbers count in number ranges: <c>archiveNumberPrefix</c> of a document, a change, a suggestion and the next number.</summary>
+    public bool HasNumberRanges => Has("number-ranges");
+
     public bool HasArchiveNumbers => ArchiveNumbers?.Enabled != false;
 
     private bool Has(string feature) => Features?.Contains(feature) == true;
 }
 
-public sealed record MatPaperArchiveNumbers(bool Enabled, string? Format, string? Prefix, int Digits);
+/// <summary>Prefix and digits are those of the default number range; <see cref="Ranges"/> has all of them (feature <c>number-ranges</c>, null before).</summary>
+public sealed record MatPaperArchiveNumbers(bool Enabled, string? Format, string? Prefix, int Digits, IReadOnlyList<MatPaperNumberRange>? Ranges = null);
+
+public sealed record MatPaperNumberRange(string Prefix, string? Name, int Digits);
 
 /// <summary>Whether MatPaper sends mail (<c>GET mail</c>): <c>via</c> is matsmtp, matcloud or none; the tax advisor's address it uses when a mail names none.</summary>
 public sealed record MatPaperMailStatus(bool Available, string Via, string? TaxAdvisor);
@@ -117,6 +123,9 @@ public sealed record MatPaperDocument
     public string Review { get; init; } = "pending";
 
     public long? ArchiveSerialNumber { get; init; }
+
+    /// <summary>The letters of its number range (feature <c>number-ranges</c>; null before).</summary>
+    public string? ArchiveNumberPrefix { get; init; }
     public string FileName { get; init; } = "";
     public string ContentType { get; init; } = "application/octet-stream";
     public long FileSize { get; init; }
@@ -145,7 +154,7 @@ internal sealed record MatPaperRemoved(List<long> Ids, DateTimeOffset Until);
 
 internal sealed record MatPaperStorageLocation(long Id, string Name, bool IsDefault, string? Kind);
 
-internal sealed record MatPaperSuggestions(List<string>? Correspondents, MatPaperNamed? ExistingCorrespondent, long? ArchiveSerialNumber);
+internal sealed record MatPaperSuggestions(List<string>? Correspondents, MatPaperNamed? ExistingCorrespondent, long? ArchiveSerialNumber, string? ArchiveNumberPrefix = null);
 
 internal sealed record MatPaperBlocked(long Id, string? Name, string? OriginalFileName, string? ContentHash, MatPaperNamed? Owner, DateTimeOffset Created);
 
@@ -331,7 +340,9 @@ internal sealed class MatPaperClient : IDisposable
         using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"share-links/{linkId}"), cancellationToken);
     }
 
-    public Task<MatPaperNextNumber> GetNextArchiveNumberAsync(CancellationToken cancellationToken) => GetJsonAsync<MatPaperNextNumber>("archive-numbers/next", cancellationToken);
+    /// <summary>The next free archive number of a range (without <paramref name="prefix"/> the default one, all an older MatPaper knows).</summary>
+    public Task<MatPaperNextNumber> GetNextArchiveNumberAsync(string? prefix, CancellationToken cancellationToken) =>
+        GetJsonAsync<MatPaperNextNumber>("archive-numbers/next" + (prefix is null ? "" : "?prefix=" + Uri.EscapeDataString(prefix)), cancellationToken);
 
     /// <summary>The original XML of an imported XRechnung into a file.</summary>
     public async Task DownloadXmlAsync(long id, string targetPath, CancellationToken cancellationToken)

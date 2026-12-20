@@ -31,6 +31,9 @@ internal sealed partial class FakeMatPaper
 
     public long NextArchiveNumber { get; set; } = 118;
 
+    /// <summary>The number ranges (feature <c>number-ranges</c>, <see cref="UseNumberRanges"/>); empty: a MatPaper that knows only ASN.</summary>
+    public List<(string Prefix, string Name, int Digits)> NumberRanges { get; } = [];
+
     public List<JsonObject> StorageLocations { get; } =
     [
         new() { ["id"] = 1, ["name"] = "NAS Archiv", ["isDefault"] = true, ["kind"] = "smb" },
@@ -110,6 +113,14 @@ internal sealed partial class FakeMatPaper
         return this;
     }
 
+    /// <summary>A MatPaper with the number ranges ASN and RE.</summary>
+    public FakeMatPaper UseNumberRanges()
+    {
+        Features.Add("number-ranges");
+        NumberRanges.AddRange([("ASN", "", 5), ("RE", "Rechnungen", 4)]);
+        return this;
+    }
+
     /// <summary>A change of a document: a newer <c>modified</c>.</summary>
     public void Touch(JsonObject document) =>
         document["modified"] = DateTime.UtcNow.AddMilliseconds(5).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
@@ -139,9 +150,12 @@ internal sealed partial class FakeMatPaper
         ["keyName"] = "MatPaper",
         ["features"] = new JsonArray([.. Features.Select(feature => (JsonNode)feature)]),
         ["archiveNumbers"] = ArchiveNumbersEnabled is { } enabled
-            ? new JsonObject { ["enabled"] = enabled, ["format"] = "ASN 00000", ["prefix"] = "ASN", ["digits"] = 5 }
+            ? new JsonObject { ["enabled"] = enabled, ["format"] = "ASN 00000", ["prefix"] = "ASN", ["digits"] = 5, ["ranges"] = Ranges() }
             : null,
     };
+
+    private JsonArray? Ranges() => NumberRanges.Count == 0 ? null
+        : new JsonArray([.. NumberRanges.Select(range => (JsonNode)new JsonObject { ["prefix"] = range.Prefix, ["name"] = range.Name, ["digits"] = range.Digits })]);
 
     /// <summary>Whether a document is in a list of the browser (or, without <paramref name="web"/>, of the API).</summary>
     private bool InView(JsonObject document, string review, bool web, bool allOwners)
@@ -202,6 +216,13 @@ internal sealed partial class FakeMatPaper
 
         if (route == "archive-numbers/next" && method == HttpMethod.Get)
         {
+            if (ArchiveNumbersEnabled == true && System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query)["prefix"] is { } prefix)
+            {
+                var range = NumberRanges.Single(range => range.Prefix == prefix);
+                var number = range.Prefix == "ASN" ? NextArchiveNumber : 7;
+                return Ok(new JsonObject { ["number"] = number, ["prefix"] = prefix, ["text"] = $"{prefix} {number.ToString(CultureInfo.InvariantCulture).PadLeft(range.Digits, '0')}" });
+            }
+
             return ArchiveNumbersEnabled == true
                 ? Ok(new JsonObject { ["number"] = NextArchiveNumber, ["text"] = $"ASN {NextArchiveNumber:00000}" })
                 : Refuse(HttpStatusCode.Conflict, "archiveNumbers", "Archive numbers are off.");

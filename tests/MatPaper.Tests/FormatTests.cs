@@ -49,6 +49,7 @@ public sealed class FormatTests : IDisposable
         Assert.Equal(["Finanzamt", "Haushalt"], meta.Tags);
         Assert.True(meta.Reviewed);
         Assert.Equal(117, meta.ArchiveSerialNumber);
+        Assert.Equal("ASN", meta.ArchiveNumberPrefix); // a file from before there were several number ranges
         Assert.Equal(119.00m, meta.GrossAmount);
         Assert.Equal(new DateOnly(2025, 3, 28), meta.DueDate);
         Assert.Equal("9f2c", hash);
@@ -61,6 +62,14 @@ public sealed class FormatTests : IDisposable
         Assert.Equal("MatPaper test", (string?)written["generator"]);
         Assert.Equal(1, (int?)written["version"]);
         Assert.Equal("1b4e28ba-2fa1-11d2-883f-0016d3cca427", (string?)written["token"]);
+        Assert.Equal("ASN", (string?)written["archiveNumberPrefix"]);
+
+        // MatPaper's letters of another number range stay; without a number there are none
+        DocumentSidecar.Write(file, meta with { ArchiveSerialNumber = 17, ArchiveNumberPrefix = "RE" }, hash, "MatPaper test");
+        Assert.Equal((17L, "RE"), (DocumentSidecar.Read(file)!.Value.Meta.ArchiveSerialNumber, DocumentSidecar.Read(file)!.Value.Meta.ArchiveNumberPrefix));
+        DocumentSidecar.Write(file, meta with { ArchiveSerialNumber = null, ArchiveNumberPrefix = null }, hash, "MatPaper test");
+        Assert.DoesNotContain("archive", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.Null(DocumentSidecar.Read(file)!.Value.Meta.ArchiveNumberPrefix);
     }
 
     [Fact]
@@ -83,6 +92,8 @@ public sealed class FormatTests : IDisposable
         Assert.Equal("Unsortiert/2025/Ohne Typ/2025-01-02 scan.pdf",
             PathTemplate.Build(Library.DefaultPathTemplate, new DocumentMeta(), new DateOnly(2025, 1, 2), "scan.pdf"));
         Assert.Equal("ASN00042 Vertrag.pdf", PathTemplate.Build("{Asn} {Title}", new DocumentMeta { Title = "Vertrag", ArchiveSerialNumber = 42 }, new DateOnly(2025, 1, 2), "x.pdf"));
+        Assert.Equal("RE0042 Vertrag.pdf", PathTemplate.Build("{Asn} {Title}", new DocumentMeta { Title = "Vertrag", ArchiveSerialNumber = 42, ArchiveNumberPrefix = "RE" },
+            new DateOnly(2025, 1, 2), "x.pdf", [new NumberRange("ASN"), new NumberRange("RE", "Rechnungen", 4)]));
         Assert.Null(PathTemplate.Problem(Library.DefaultPathTemplate));
         Assert.Contains("{Kunde}", PathTemplate.Problem("{Kunde}/{Title}"), StringComparison.Ordinal);
         Assert.NotNull(PathTemplate.Problem("../{Title}"));
