@@ -14,6 +14,7 @@ in **MatPaper** (its `/api/v1`; the computer signs in **in the browser** – `de
 `/Account/Apps/Link`, `device/poll` gives the computer its own key `mp_…`, listed in MatPaper under Konto → Verbundene Apps). New documents wait in `Eingang/` (the inbox) until someone takes them over.
 **MatCloud** (sibling repository `../MatCloud`, app id `paper`, contract 1.30.0) keeps the libraries the same on every
 device (never passwords or API keys), sends a document **by mail** – through MatPaper for a MatPaper library (`GET mail`, `POST documents/{id}/mail`, feature `mail`), else the cloud, else in the mail program – and keeps **backups** of a folder or NAS library. UI in **German and English** (MatDesign docs/LANGUAGES.md): the system decides, the setting Sprache/Language (Allgemein) overrides it at the next start; code, comments and identifiers English.
+The sign-in at MatCloud starts with `https://matcloud.info` (`CloudSyncService.DefaultServerUrl`) while no cloud was used yet; the address used before stays, also after signing out.
 
 Stack: **.NET 10**, C#. Desktop: **Avalonia 11.3** with **MatDesktop** (the desktop toolkit of MatDesign), SQLite (Microsoft.Data.Sqlite, FTS5 for
 the full-text search), **PdfPig** (text layer, the sample PDFs), **PDFium** (bblanchon.PDFium.Win32/macOS, P/Invoke in `PdfRenderer`: pages and
