@@ -72,11 +72,11 @@ internal sealed class TestData : IDisposable
     /// <summary>What the file dialog answers (empty: cancelled).</summary>
     public IReadOnlyList<string> PickedFiles { get; set; } = [];
 
-    /// <summary>The sample letters as the open library "Familienablage" (texts read).</summary>
-    public async Task<string> OpenSamplesAsync()
+    /// <summary>The sample letters as the open library "Familienablage" (texts read), on request with recipients.</summary>
+    public async Task<string> OpenSamplesAsync(bool withRecipients = false)
     {
         var folder = Path.Combine(Folder, "Familienablage");
-        SampleDocuments.Create(folder);
+        SampleDocuments.Create(folder, withRecipients: withRecipients);
         var library = LibraryService.Save(new LibraryInput { Name = "Familienablage", Kind = LibraryKind.Folder, FolderPath = folder });
         await LibraryService.OpenAsync(library.Id);
         await LibraryService.ScanAsync();

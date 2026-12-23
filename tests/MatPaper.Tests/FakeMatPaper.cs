@@ -271,6 +271,11 @@ internal sealed partial class FakeMatPaper : HttpMessageHandler
 
                     if (Features.Contains("filing"))
                     {
+                        if (change.ContainsKey("recipient") && Features.Contains("recipients"))
+                        {
+                            GiveRecipient(document, (string?)change["recipient"]);
+                        }
+
                         if (change["title"] is { } title)
                         {
                             document["title"] = (string)title!;

@@ -339,6 +339,8 @@ public sealed class MatPaperRuleForm : MatPaperForm
     private readonly TextBlock _groupFilingNote = Note();
     private readonly RefBox _location = new(T("Speicherort", "Storage location"));
     private readonly RefBox _correspondent = new(T("Korrespondent", "Correspondent"));
+    private readonly RefBox _recipient = new(T("Empfänger", "Recipient"));
+    private readonly MatFormField _recipientField;
     private readonly RefBox _documentType = new(T("Dokumenttyp", "Document type"));
     private readonly RefBox _project = new(T("Projekt", "Project"));
     private readonly TagChecks _tags = new("Tags");
@@ -450,11 +452,12 @@ public sealed class MatPaperRuleForm : MatPaperForm
         _filingSwitches = Switches(
             FormFields.SwitchRow(T("Gemeinsamer Bereich", "Common area"), T("Die Dokumente gehören allen, nicht nur dem Besitzer.", "The documents belong to everyone, not only to the owner."), _isCommon),
             FormFields.SwitchRow(T("Am Eingang vorbei", "Skip the inbox"), T("Gleich ins Archiv ablegen (braucht einen Speicherort).", "File straight into the archive (needs a storage location)."), _skipInbox));
+        _recipientField = Field("recipientId", T("Empfänger", "Recipient"), _recipient, _filing, T("Für wen alle Dokumente dieser Regel sind.", "Who all documents of this rule are for."));
         _filing.Content = Panel(
             _groupFilingNote,
             FormFields.Pair(Field("storageLocationId", T("Speicherort", "Storage location"), _location, _filing), Field("ownerUserId", T("Besitzer", "Owner"), _owner, _filing, T("In wessen Eingang die Dokumente kommen.", "Whose inbox the documents go to."))),
             FormFields.Pair(Field("correspondentId", T("Korrespondent", "Correspondent"), _correspondent, _filing), Field("documentTypeId", T("Dokumenttyp", "Document type"), _documentType, _filing)),
-            FormFields.Pair(Field("projectId", T("Projekt", "Project"), _project, _filing), new Panel()),
+            FormFields.Pair(Field("projectId", T("Projekt", "Project"), _project, _filing), _recipientField),
             Field("tags", "Tags", _tags, _filing),
             _filingSwitches);
 
@@ -481,6 +484,10 @@ public sealed class MatPaperRuleForm : MatPaperForm
     internal ComboBox TypeBox => _type;
 
     internal TextBox SourcePathBox => _sourcePath;
+
+    internal RefBox RecipientBox => _recipient;
+
+    internal MatFormField RecipientField => _recipientField;
 
     internal TextBox MailHostBox => _mailHost;
 
@@ -563,6 +570,8 @@ public sealed class MatPaperRuleForm : MatPaperForm
 
         _location.Fill(Choices.StorageLocations.Select(location => new MatPaperRef(location.Id, location.Name)), rule.StorageLocation, T("Standard-Speicherort", "Default storage location"));
         _correspondent.Fill(Choices.Correspondents, rule.Correspondent);
+        _recipient.Fill(Choices.Recipients, rule.Recipient, T("Automatisch erkennen", "Recognize automatically"));
+        _recipientField.IsVisible = Choices.Recipients.Count > 0 || rule.Recipient is not null;
         _documentType.Fill(Choices.DocumentTypes, rule.DocumentType);
         _project.Fill(Choices.Projects, rule.Project);
         _tags.Fill(Choices.Tags, rule.Tags);
@@ -659,6 +668,7 @@ public sealed class MatPaperRuleForm : MatPaperForm
             Cron = _cron.Cron,
             StorageLocation = _location.Value,
             Correspondent = _correspondent.Value,
+            Recipient = _recipient.Value,
             DocumentType = _documentType.Value,
             Project = _project.Value,
             Tags = _tags.Value,
@@ -772,6 +782,8 @@ public sealed class MatPaperGroupForm : MatPaperForm
     private readonly TextBlock _testResult = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
     private readonly RefBox _location = new(T("Speicherort", "Storage location"));
     private readonly RefBox _owner = new(T("Besitzer", "Owner"));
+    private readonly RefBox _recipient = new(T("Empfänger", "Recipient"));
+    private readonly MatFormField _recipientField;
     private readonly RefBox _project = new(T("Projekt", "Project"));
     private readonly TagChecks _tags = new("Tags");
     private readonly ToggleSwitch _isCommon = new();
@@ -813,10 +825,11 @@ public sealed class MatPaperGroupForm : MatPaperForm
             new DockPanel { Margin = new Thickness(0, 10, 0, 0), Children = { Ui.Docked(_test, Dock.Left), _testResult } });
         _source.Content = Panel(Field("source", T("Quelle", "Source"), _sourceKind, _source, T("Eine gemeinsame Quelle legt Art, Verbindung und Ordner für alle Regeln fest.", "A shared source sets type, connection and folder for all rules.")), _sourceParts);
 
+        _recipientField = Field("recipientId", T("Empfänger", "Recipient"), _recipient, _filing, T("Für Regeln, die selbst keinen nennen.", "For rules that name none themselves."));
         _filing.Content = Panel(
             Note(T("Was eine Regel leer lässt (Speicherort, Besitzer, Projekt), kommt von hier; die Tags und die Schalter gelten für alle Regeln.", "What a rule leaves empty (storage location, owner, project) comes from here; the tags and switches apply to all rules.")),
             FormFields.Pair(Field("storageLocationId", T("Speicherort", "Storage location"), _location, _filing), Field("ownerUserId", T("Besitzer", "Owner"), _owner, _filing)),
-            FormFields.Pair(Field("projectId", T("Projekt", "Project"), _project, _filing), new Panel()),
+            FormFields.Pair(Field("projectId", T("Projekt", "Project"), _project, _filing), _recipientField),
             Field("tags", "Tags", _tags, _filing),
             Switches(FormFields.SwitchRow(T("Gemeinsamer Bereich", "Common area"), null, _isCommon), FormFields.SwitchRow(T("Am Eingang vorbei", "Skip the inbox"), T("Gleich ins Archiv ablegen.", "File straight into the archive."), _skipInbox)));
 
@@ -883,6 +896,8 @@ public sealed class MatPaperGroupForm : MatPaperForm
         _testResult.Text = "";
         _location.Fill(Choices.StorageLocations.Select(location => new MatPaperRef(location.Id, location.Name)), group.StorageLocation, T("Standard-Speicherort", "Default storage location"));
         _owner.Fill(Choices.Users, group.Owner, T("Wer die Regel angelegt hat", "Whoever created the rule"));
+        _recipient.Fill(Choices.Recipients, group.Recipient, T("Automatisch erkennen", "Recognize automatically"));
+        _recipientField.IsVisible = Choices.Recipients.Count > 0 || group.Recipient is not null;
         _project.Fill(Choices.Projects, group.Project);
         _tags.Fill(Choices.Tags, group.Tags);
         _isCommon.IsChecked = group.IsCommon;
@@ -941,6 +956,7 @@ public sealed class MatPaperGroupForm : MatPaperForm
             : null,
         StorageLocation = _location.Value,
         Owner = _owner.Value,
+        Recipient = _recipient.Value,
         Project = _project.Value,
         Tags = _tags.Value,
         IsCommon = _isCommon.IsChecked == true,
@@ -1031,6 +1047,8 @@ public sealed class MatPaperExportForm : MatPaperForm
     private readonly NumericUpDown _retention = new() { Minimum = 0, Maximum = 1000, FormatString = "0", Width = 140 };
     private readonly TagChecks _tags = new("Tags");
     private readonly RefBox _correspondent = new(T("Korrespondent", "Correspondent"));
+    private readonly RefBox _recipient = new(T("Empfänger", "Recipient"));
+    private readonly MatFormField _recipientField;
     private readonly RefBox _documentType = new(T("Dokumenttyp", "Document type"));
     private readonly RefBox _project = new(T("Projekt", "Project"));
     private readonly RefBox _owner = new(T("Besitzer", "Owner"));
@@ -1056,9 +1074,11 @@ public sealed class MatPaperExportForm : MatPaperForm
             Field("backup.retention", T("Aufbewahren", "Keep"), _retention, _backupTab, T("So viele Sicherungen bleiben, ältere gehen.", "This many backups are kept; older ones go.")),
             Switches(FormFields.SwitchRow(T("Einstellungen sichern", "Back up settings"), T("Konfiguration, Benutzer, Regeln und Namen.", "Configuration, users, rules and names."), _includeConfig),
                 FormFields.SwitchRow(T("Dokumente sichern", "Back up documents"), T("Auch alle Dateien – das kann groß werden.", "All files too – this can get large."), _includeDocuments)));
+        _recipientField = Field("export.recipientId", T("Empfänger", "Recipient"), _recipient, _selectionTab);
         _selectionTab.Content = Panel(
             Note(T("Die Filter gelten zusammen; leer: alle Dokumente.", "The filters apply together; empty: all documents.")),
             FormFields.Pair(Field("export.correspondentId", T("Korrespondent", "Correspondent"), _correspondent, _selectionTab), Field("export.documentTypeId", T("Dokumenttyp", "Document type"), _documentType, _selectionTab)),
+            _recipientField,
             FormFields.Pair(Field("export.projectId", T("Projekt", "Project"), _project, _selectionTab), Field("export.ownerUserId", T("Besitzer", "Owner"), _owner, _selectionTab)),
             FormFields.Pair(Field("export.sourceLocationId", T("Aus dem Speicherort", "From the storage location"), _sourceLocation, _selectionTab), Field("export.sourceFolder", T("Aus dem Ordner", "From the folder"), _sourceFolder, _selectionTab)),
             Field("export.tags", "Tags", _tags, _selectionTab));
@@ -1097,6 +1117,8 @@ public sealed class MatPaperExportForm : MatPaperForm
         var locations = Choices.StorageLocations.Select(location => new MatPaperRef(location.Id, location.Name)).ToList();
         _tags.Fill(Choices.Tags, export.Tags);
         _correspondent.Fill(Choices.Correspondents, export.Correspondent, T("Alle", "All"));
+        _recipient.Fill(Choices.Recipients, export.Recipient, T("Alle", "All"));
+        _recipientField.IsVisible = Choices.Recipients.Count > 0 || export.Recipient is not null;
         _documentType.Fill(Choices.DocumentTypes, export.DocumentType, T("Alle", "All"));
         _project.Fill(Choices.Projects, export.Project, T("Alle", "All"));
         _owner.Fill(Choices.Users, export.Owner, T("Alle", "All"));
@@ -1129,7 +1151,7 @@ public sealed class MatPaperExportForm : MatPaperForm
                 ? null
                 : new MatPaperExportSettings
                 {
-                    Tags = _tags.Value, Correspondent = _correspondent.Value, DocumentType = _documentType.Value, Project = _project.Value, Owner = _owner.Value,
+                    Tags = _tags.Value, Correspondent = _correspondent.Value, Recipient = _recipient.Value, DocumentType = _documentType.Value, Project = _project.Value, Owner = _owner.Value,
                     SourceLocation = _sourceLocation.Value, SourceFolder = Text(_sourceFolder), TargetLocation = _targetLocation.Value, PathTemplate = Text(_pathTemplate),
                 },
         };

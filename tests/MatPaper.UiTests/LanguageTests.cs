@@ -49,7 +49,7 @@ public sealed partial class LanguageTests : IDisposable
     public async Task Every_page_and_form_speak_english()
     {
         Assert.False(MatLanguage.IsGerman);
-        await _data.OpenSamplesAsync();
+        await _data.OpenSamplesAsync(withRecipients: true);
         var data = DataTexts();
         var found = new SortedSet<string>(StringComparer.Ordinal);
         var window = await TestData.WindowAsync();
@@ -77,6 +77,12 @@ public sealed partial class LanguageTests : IDisposable
         {
             window.ShowDocument(documents[0].Id, [.. documents.Select(document => document.Id)]);
             await Look("Document", 4);
+        }
+
+        foreach (var document in DocumentService.Query(new DocumentQuery { Scope = DocumentScope.Inbox }).Items.Take(1))
+        {
+            window.ShowDocument(document.Id, [document.Id]);
+            await Look("Document of the inbox", 4);
         }
 
         foreach (var kind in Enum.GetValues<CatalogKind>())
@@ -153,6 +159,7 @@ public sealed partial class LanguageTests : IDisposable
             Add(document.Path);
             Add(document.Meta.Title);
             Add(document.Meta.Correspondent);
+            Add(document.Meta.Recipient);
             Add(document.Meta.DocumentType);
             foreach (var tag in document.Meta.Tags)
             {

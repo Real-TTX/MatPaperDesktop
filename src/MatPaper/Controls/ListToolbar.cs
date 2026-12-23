@@ -38,11 +38,17 @@ public sealed class ListToolbar : WrapPanel
     public ComboBox AddChoice(string name, IReadOnlyList<string> entries, double minWidth = 180)
     {
         var choice = new ComboBox { MinWidth = minWidth, ItemsSource = entries, SelectedIndex = 0 };
+        AddChoice(choice, name);
+        return choice;
+    }
+
+    /// <summary>Adds a choice that fills itself (the recipients).</summary>
+    public void AddChoice(ComboBox choice, string name)
+    {
         AutomationProperties.SetName(choice, name);
         ToolTip.SetTip(choice, name);
         choice.SelectionChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
         AddItem(choice);
-        return choice;
     }
 
     /// <summary>Adds a switch ("Nur Probleme").</summary>

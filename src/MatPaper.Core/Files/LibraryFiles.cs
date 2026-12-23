@@ -31,11 +31,19 @@ public sealed record LibraryCatalog
 
     public List<CatalogFileEntry> Projects { get; init; } = [];
 
+    /// <summary>
+    /// For whom documents are; in a file of its own (<c>recipients.json</c>, <see cref="LibraryFiles.ReadRecipients"/>): an older program writes catalog.json whole
+    /// and would drop what it does not know.
+    /// </summary>
+    [JsonIgnore]
+    public List<CatalogFileEntry> Recipients { get; init; } = [];
+
     public List<CatalogFileEntry> ListOf(CatalogKind kind) => kind switch
     {
         CatalogKind.Correspondent => Correspondents,
         CatalogKind.DocumentType => DocumentTypes,
         CatalogKind.Tag => Tags,
+        CatalogKind.Recipient => Recipients,
         _ => Projects,
     };
 }
@@ -61,8 +69,21 @@ public sealed record CatalogFileEntry
     [JsonIgnore]
     public string? Phone { get; init; }
 
+    /// <summary>A recipient's address (<c>recipients.json</c>); MatPaper: a correspondent's too.</summary>
     [JsonIgnore]
     public string? Address { get; init; }
+
+    /// <summary>Recipients: how else they are written.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> OtherNames { get; init; } = [];
+
+    /// <summary>Recipients: a person, not a company.</summary>
+    [JsonIgnore]
+    public bool IsPerson { get; init; }
+
+    /// <summary>Recipients: what the file says beyond that (a later program's fields), kept when it is written.</summary>
+    [JsonIgnore]
+    public Dictionary<string, JsonElement>? Further { get; init; }
 
     [JsonIgnore]
     public bool IsCommon { get; init; }
@@ -103,6 +124,76 @@ public static class LibraryFiles
     {
         Directory.CreateDirectory(LibraryLayout.DataDirectory(root));
         WriteJson(LibraryLayout.CatalogFile(root), catalog);
+    }
+
+    /// <summary>For whom documents of the library are (a missing or broken file: none listed).</summary>
+    public static List<CatalogFileEntry> ReadRecipients(string root) =>
+        [.. (ReadJson<RecipientsFile>(LibraryLayout.RecipientsFile(root))?.Recipients ?? []).Where(entry => !string.IsNullOrWhiteSpace(entry.Name)).Select(entry => new CatalogFileEntry
+        {
+            Name = entry.Name.Trim(),
+            IsPerson = entry.Kind == "person",
+            OtherNames = [.. (entry.OtherNames ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim())],
+            Address = entry.Address,
+            Notes = entry.Notes,
+            Further = entry.Further,
+        })];
+
+    /// <summary>Writes the recipients when the file says something else; what another program put into it stays.</summary>
+    public static void WriteRecipients(string root, IReadOnlyList<CatalogFileEntry> recipients)
+    {
+        var path = LibraryLayout.RecipientsFile(root);
+        var before = ReadJson<RecipientsFile>(path);
+        if (before is null && recipients.Count == 0)
+        {
+            return;
+        }
+
+        var file = (before ?? new RecipientsFile()) with
+        {
+            Recipients = [.. recipients.Select(entry => new RecipientEntry
+            {
+                Name = entry.Name,
+                Kind = entry.IsPerson ? "person" : "company",
+                OtherNames = entry.OtherNames.Count > 0 ? [.. entry.OtherNames] : null,
+                Address = string.IsNullOrWhiteSpace(entry.Address) ? null : entry.Address,
+                Notes = string.IsNullOrWhiteSpace(entry.Notes) ? null : entry.Notes,
+                Further = entry.Further,
+            })],
+        };
+        if (before is not null && ToJson(before) == ToJson(file))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(LibraryLayout.DataDirectory(root));
+        WriteJson(path, file);
+    }
+
+    private sealed record RecipientsFile
+    {
+        public int Version { get; init; } = 1;
+
+        public List<RecipientEntry> Recipients { get; init; } = [];
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? Further { get; init; }
+    }
+
+    private sealed record RecipientEntry
+    {
+        public string Name { get; init; } = "";
+
+        /// <summary><c>company</c> or <c>person</c>.</summary>
+        public string? Kind { get; init; }
+
+        public List<string>? OtherNames { get; init; }
+
+        public string? Address { get; init; }
+
+        public string? Notes { get; init; }
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? Further { get; init; }
     }
 
     /// <summary>

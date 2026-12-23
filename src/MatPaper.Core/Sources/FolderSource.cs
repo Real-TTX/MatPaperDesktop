@@ -375,6 +375,12 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
             }
 
             meta = meta with { Token = meta.Token ?? document.Meta.Token ?? Guid.NewGuid(), OriginalFileName = meta.OriginalFileName ?? document.FileName };
+            if (document.SidecarModified == 0 && meta.Recipient is null && TryRead(DocumentSidecar.PathOf(local))?.Recipient is { } recipient)
+            {
+                // the index of an older version, before the scan has read this metadata file again: the recipient it names is not lost
+                meta = meta with { Recipient = recipient };
+            }
+
             var date = meta.Date ?? DateOnly.FromDateTime(document.AddedDate.LocalDateTime);
             var target = document.Path;
             var byTemplate = filing switch
@@ -614,12 +620,14 @@ internal sealed class FolderSource(Library library, Guid deviceId, string device
 
     // ---- Catalog and saved searches --------------------------------------------------------------------------------
 
-    public Task<LibraryCatalog> LoadCatalogAsync(CancellationToken cancellationToken) => Task.Run(() => LibraryFiles.ReadCatalog(RootOrThrow), cancellationToken);
+    public Task<LibraryCatalog> LoadCatalogAsync(CancellationToken cancellationToken) =>
+        Task.Run(() => LibraryFiles.ReadCatalog(RootOrThrow) with { Recipients = LibraryFiles.ReadRecipients(RootOrThrow) }, cancellationToken);
 
     public Task SaveCatalogAsync(LibraryCatalog catalog, CancellationToken cancellationToken) => Task.Run(() =>
     {
         EnsureWritable();
         LibraryFiles.WriteCatalog(RootOrThrow, catalog);
+        LibraryFiles.WriteRecipients(RootOrThrow, catalog.Recipients);
         Journal([Entry(JournalChange.Catalog, "catalog.json")]);
     }, cancellationToken);
 

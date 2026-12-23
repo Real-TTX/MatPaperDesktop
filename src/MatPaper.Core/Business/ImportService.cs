@@ -38,9 +38,12 @@ public static class ImportService
         return [.. files.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>Adds files (and the documents in folders) to the inbox of the open library; the files themselves stay where they are.</summary>
+    /// <summary>
+    /// Adds files (and the documents in folders) to the inbox of the open library; the files themselves stay where they are. <paramref name="recipient"/>: for whom
+    /// they are (null: recognised from the text).
+    /// </summary>
     public static Task<ImportResult> AddAsync(IEnumerable<string> paths, IReadOnlyList<string>? tags = null, IProgress<WorkProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? recipient = null)
     {
         var list = paths.ToList();
 
@@ -54,7 +57,12 @@ public static class ImportService
                 throw new BusinessException(T("Darunter ist kein Dokument, das MatPaper aufnimmt (PDF, Bilder, Office, Text).", "None of these is a document MatPaper takes in (PDF, images, Office, text)."));
             }
 
-            return (await AddOnPoolAsync(files, new DocumentMeta { Tags = tags ?? [] }, progress, cancellationToken)).Result;
+            if (recipient is not null)
+            {
+                DocumentService.CheckRecipient(LibraryService.RequireSession(), recipient);
+            }
+
+            return (await AddOnPoolAsync(files, new DocumentMeta { Tags = tags ?? [], Recipient = recipient }, progress, cancellationToken)).Result;
         }, cancellationToken);
     }
 
@@ -122,6 +130,7 @@ public static class ImportService
         {
             Tags = [.. settings.Tags.Select(tag => tag.Trim()).Where(tag => tag.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase)],
             Correspondent = Clean(settings.Correspondent),
+            Recipient = Clean(settings.Recipient),
             DocumentType = Clean(settings.DocumentType),
             Project = Clean(settings.Project),
         };

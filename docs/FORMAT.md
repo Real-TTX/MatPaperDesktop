@@ -16,6 +16,7 @@ Familienablage/
 └── .thixpaper/
     ├── library.json                                 id, name, format version, created by
     ├── catalog.json                                 correspondents, document types, tags, projects
+    ├── recipients.json                              for whom documents are: companies and persons (only once there is one)
     ├── number-ranges.json                          number ranges of the archive numbers (letters, name, digits)
     ├── searches/<id>.json                           saved searches
     ├── journal/<device>.jsonl                       what each computer changed, one line per change (each writes only its own file)
@@ -37,6 +38,7 @@ location MatPaper can read (with "write metadata files" on), and a MatPaper stor
   "documentDate": "2026-03-14T00:00:00",
   "documentType": "Rechnung",
   "correspondent": "Stadtwerke Lindenau",
+  "recipient": "Muster GmbH",
   "tags": ["Haushalt", "Steuer"],
   "reviewed": true,
   "originalFileName": "Stromabrechnung 2025.pdf",
@@ -51,7 +53,9 @@ location MatPaper can read (with "write metadata files" on), and a MatPaper stor
 }
 ```
 
-- Correspondent, type, project and tags are **names**, never ids – the file means the same in any library and any MatPaper.
+- Correspondent, recipient, type, project and tags are **names**, never ids – the file means the same in any library and any MatPaper.
+- `recipient` is for whom the document is (the correspondent is the other side); without the field it has none. A file in `Eingang/` may have one
+  already, chosen with the scan on the phone: the suggestions from its text leave it as it is.
 - `reviewed: false` – the document waits in the inbox. Taking it over sets `true` and files it by the template.
 - `archiveSerialNumber` counts in the number range with the letters `archiveNumberPrefix`: ASN 1 and RE 1 are two papers. A file with a number and
   without letters (from before there were several ranges) means `ASN`.
@@ -67,6 +71,7 @@ Where a taken-over document goes, per library (MatPaper's tokens and German word
 | Token | Value | Missing |
 |---|---|---|
 | `{Correspondent}` | the name | `Unsortiert` |
+| `{Recipient}` | the name | `Ohne Empfänger` |
 | `{Year}` `{Month}` `{Date}` | of the document's date (else the day it was added) | – |
 | `{DocumentType}` | the name | `Ohne Typ` |
 | `{Title}` | the title (else the original file name) | `Ohne Titel` |
@@ -75,7 +80,7 @@ Where a taken-over document goes, per library (MatPaper's tokens and German word
 | `{Id}` `{Token}` | the first 8 hex digits / the whole token | empty |
 
 Default: `{Correspondent}/{Year}/{DocumentType}/{Date} {Title}{Ext}`. A taken name gets ` (2)`. A filed document that lies where the template put
-it moves along when its correspondent, type, date or title change; one kept in a place of its own ("am Ort belassen") stays. Folders a move left
+it moves along when a value of the template changes (its correspondent, type, date, title …); one kept in a place of its own ("am Ort belassen") stays. Folders a move left
 empty go (with what a system leaves in them: `.DS_Store`, `Thumbs.db`, `@eaDir` …); `Eingang/` always stays.
 
 ## catalog.json
@@ -92,6 +97,25 @@ empty go (with what a system leaves in them: `.DS_Store`, `Thumbs.db`, `@eaDir` 
 `match`: words of the text (comma separated) that point to a correspondent or type when a new document is analysed; empty: the name itself. A
 name used by a document but missing here is listed all the same. A new library starts with MatPaper's document types. The last writer wins (the
 file is small and changed rarely); a journal line tells the others to read it again.
+
+## recipients.json
+
+```json
+{
+  "version": 1,
+  "recipients": [
+    { "name": "Muster GmbH", "kind": "company", "otherNames": ["Muster"], "address": "Hafenweg 3\n12345 Lindenau", "notes": "seit 2020" },
+    { "name": "Max Mustermann", "kind": "person" }
+  ]
+}
+```
+
+`kind` is `company` (also when it is missing) or `person`; empty fields are left out. A new document is recognised by the name, the other names and the
+street with the number of the house; when two recipients fit alike none is suggested. Fields a program does not know (the VAT IDs, IBANs or presets a later
+one may add) are **kept**. A name used by a document but missing here is listed all the same. Without the file and without such a name no page shows the
+field. A file of its own for the same reason as the number ranges: an older program writes `catalog.json` whole and would drop it.
+
+A saved search (`searches/<id>.json`) names one as `filter.recipient`, or has `filter.withoutRecipient: true` for the documents without one.
 
 ## number-ranges.json
 
@@ -114,7 +138,7 @@ Each computer appends lines to `journal/<its device id>.jsonl` – never to anot
 {"t":"2026-12-05T14:32:00+01:00","c":"Moved","p":"Telefonica Nord/2026/Rechnung/2026-12-05 Mobilfunk Dezember.pdf","f":"Eingang/Scan_20261205_0001.pdf","d":"ANNA-PC"}
 ```
 
-Changes: `Document` (its metadata), `Added`, `Moved` (`f` = from), `Trashed`, `Restored`, `Catalog` (also the number ranges), `Search`. The others read the lines they have
+Changes: `Document` (its metadata), `Added`, `Moved` (`f` = from), `Trashed`, `Restored`, `Catalog` (also the recipients and the number ranges), `Search`. The others read the lines they have
 not read yet every few seconds and look at those files again; the files are the truth, the journal only says where to look. A full scan every
 15 minutes finds what came without a line (a file copied in with Explorer). Files a scanner drops into `Eingang/` are picked up at every look.
 

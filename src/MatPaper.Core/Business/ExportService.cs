@@ -83,6 +83,8 @@ public static class ExportService
                 {
                     Text = selection.Text.Trim(),
                     Correspondent = Clean(selection.Correspondent),
+                    Recipient = Clean(selection.Recipient),
+                    WithoutRecipient = selection.WithoutRecipient,
                     DocumentType = Clean(selection.DocumentType),
                     Project = Clean(selection.Project),
                     Tags = Clean(selection.Tag) is { } tag ? [tag] : [],
@@ -336,7 +338,7 @@ public static class ExportService
     {
         var text = new StringBuilder();
         text.AppendLine(string.Join(';', "Datei", "Titel", "Datum", "Korrespondent", "Dokumenttyp", "Projekt", "Tags", "Archivnummer", "Rechnungsnummer",
-            "Netto", "Steuer", "Brutto", "Währung", "Fällig", "Übernommen", "Hinzugefügt", "Originaldatei", "SHA-256"));
+            "Netto", "Steuer", "Brutto", "Währung", "Fällig", "Übernommen", "Hinzugefügt", "Originaldatei", "SHA-256", "Empfänger"));
         foreach (var (file, document) in rows.OrderBy(row => row.Path, StringComparer.OrdinalIgnoreCase))
         {
             var meta = document.Meta;
@@ -347,6 +349,7 @@ public static class ExportService
                 meta.NetAmount?.ToString("0.00", German), meta.TaxAmount?.ToString("0.00", German), meta.GrossAmount?.ToString("0.00", German), meta.Currency,
                 meta.DueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meta.Reviewed ? "ja" : "nein",
                 document.AddedDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), meta.OriginalFileName, document.ContentHash,
+                meta.Recipient,
             }.Select(Cell)));
         }
 

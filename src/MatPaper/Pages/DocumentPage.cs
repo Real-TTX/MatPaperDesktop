@@ -20,7 +20,8 @@ namespace MatPaper.Pages;
 /// where it will go, the original name, size, pages). A document in the inbox shows the suggestions of its text and "Übernehmen" (save and file it). The buttons:
 /// Übernehmen / Speichern, Zurück, gap, Papierkorb; at the top the previous and next document of the list it came from (Alt+← →). In a MatPaper library title,
 /// date, correspondent, type and project are read-only in an older MatPaper; a MatPaper of today fills its inbox itself: the card "Vom MatPaper-Server vorgeschlagen"
-/// (its proposals, storage location, keep/refile, Neu analysieren, Texterkennung starten, Ignorieren / Wiederherstellen) replaces MatPaper's suggestions, the
+/// (its proposals, storage location, keep/refile, Neu analysieren, Texterkennung starten, Ignorieren / Wiederherstellen) replaces MatPaper's suggestions, each
+/// field says by what it was recognised (<see cref="FieldReasonLine"/>), another recipient is saved at once and brings the values set up for it, the
 /// Rechnung tab shows the e-invoice facts and saves its XML, the Datei tab owner, common area, storage location and the public links; a document MatPaper
 /// lets the person only see is read-only.
 /// </summary>
@@ -38,6 +39,7 @@ public sealed class DocumentPage : UserControl
     private readonly TabItem _fileTab = new() { Header = T("Datei", "File") };
     private readonly TextBox _title = new();
     private readonly DateBox _date = new(T("Datum", "Date"));
+    private readonly RecipientBox _recipient = new();
     private readonly NameBox _correspondent = new(CatalogKind.Correspondent, T("Korrespondent", "Correspondent"));
     private readonly NameBox _type = new(CatalogKind.DocumentType, T("Dokumenttyp", "Document type"));
     private readonly NameBox _project = new(CatalogKind.Project, T("Projekt", "Project"));
@@ -77,7 +79,12 @@ public sealed class DocumentPage : UserControl
     private readonly Button _createLink = Ui.Button("link", T("Link erstellen", "Create link"));
     private readonly Button _nextAsn = IconButton("plus", T("Nächste freie Nummer", "Next free number"));
     private readonly MatFormField _asnField;
-    private readonly MatFormField _projectField;
+    private readonly MatFormField _recipientField;
+    private readonly Dictionary<string, FieldReasonLine> _reasons = [];
+    private readonly Dictionary<string, (Func<string> Get, Action<string> Set)> _values;
+    private Dictionary<string, string> _filled = [];
+    private string? _typedLocation;
+    private bool _filling;
     private IReadOnlyList<StorageLocation> _locations = [];
     private int _libraryVersion;
     private readonly StackPanel _pages = new() { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16) };
@@ -112,6 +119,15 @@ public sealed class DocumentPage : UserControl
         AutomationProperties.SetName(_currency, T("Währung", "Currency"));
         AutomationProperties.SetName(_invoiceNumber, T("Rechnungsnummer", "Invoice number"));
         AutomationProperties.SetName(_text, T("Erkannter Text", "Recognized text"));
+        _values = new()
+        {
+            ["title"] = TextOf(_title), ["date"] = (() => _date.Text ?? "", text => _date.Text = text), ["correspondent"] = (() => _correspondent.Text ?? "", text => _correspondent.Text = text),
+            ["type"] = (() => _type.Text ?? "", text => _type.Text = text), ["project"] = (() => _project.Text ?? "", text => _project.Text = text), ["asn"] = TextOf(_asn),
+            ["range"] = (() => RangePrefix ?? "", SelectRange), ["amount"] = TextOf(_gross), ["net"] = TextOf(_net), ["tax"] = TextOf(_tax), ["currency"] = TextOf(_currency),
+            ["number"] = TextOf(_invoiceNumber), ["due"] = (() => _due.Text ?? "", text => _due.Text = text),
+        };
+
+        static (Func<string>, Action<string>) TextOf(TextBox box) => (() => box.Text ?? "", text => box.Text = text);
 
         var takeSuggestion = Ui.Button("sparkles", T("Vorschläge übernehmen", "Apply suggestions"));
         takeSuggestion.Click += (_, _) => ApplySuggestion();
@@ -134,7 +150,7 @@ public sealed class DocumentPage : UserControl
         AutomationProperties.SetName(_filingMode, T("Ablage der Datei", "Filing of the file"));
         _libraryText.Themed("MatText.Muted");
         _takeOver.Children.Add(FormFields.Pair(
-            _fields.Add(nameof(DocumentInput.StorageLocationId), T("Speicherort", "Storage location"), _storageLocation, T("Wohin MatPaper es beim Übernehmen ablegt.", "Where MatPaper files it when you confirm it."), _generalTab),
+            Field(nameof(DocumentInput.StorageLocationId), T("Speicherort", "Storage location"), _storageLocation, "location", _generalTab, T("Wohin MatPaper es beim Übernehmen ablegt.", "Where MatPaper files it when you confirm it.")),
             _fields.Add(nameof(DocumentInput.Filing), T("Datei", "File"), _filingMode, T("Für eine Datei, die MatPaper in einem Speicherort gefunden hat.", "For a file MatPaper found in a storage location."), _generalTab)));
         _analyze.Click += async (_, _) => await RunOnServerAsync(id => DocumentService.AnalyzeAsync(id, _overwrite.IsChecked == true), T("Der MatPaper-Server hat es neu analysiert.", "The MatPaper server analyzed it again."));
         _startRecognition.Click += async (_, _) => await RunOnServerAsync(id => DocumentService.StartRecognitionAsync(id), T("Die Texterkennung ist gestartet.", "Text recognition has started."));
@@ -159,7 +175,7 @@ public sealed class DocumentPage : UserControl
         _nextAsn.Click += async (_, _) => await NextArchiveNumberAsync();
         _asnField = _fields.Add(nameof(DocumentInput.ArchiveSerialNumber), T("Archivnummer", "Archive number"), new DockPanel { Children = { Ui.Docked(_asnRange, Dock.Left), Ui.Docked(_nextAsn, Dock.Right), _asn } },
             T("Die Nummer des Papieroriginals (ASN).", "The number of the paper original (ASN)."), _generalTab);
-        _projectField = _fields.Add(nameof(DocumentInput.Project), T("Projekt", "Project"), _project, tab: _generalTab);
+        _recipientField = Field(nameof(DocumentInput.Recipient), T("Empfänger", "Recipient"), _recipient, "recipient", _generalTab, T("Für wen es ist.", "Who it is for."));
         _generalTab.Content = new StackPanel
         {
             Spacing = 4,
@@ -167,11 +183,12 @@ public sealed class DocumentPage : UserControl
             {
                 _suggestionCard,
                 _libraryCard,
-                _fields.Add(nameof(DocumentInput.Title), T("Titel", "Title"), _title, tab: _generalTab),
-                FormFields.Pair(_fields.Add(nameof(DocumentInput.Date), T("Datum", "Date"), _date, T("Das Datum des Schreibens.", "The date of the letter."), _generalTab), _asnField),
-                _fields.Add(nameof(DocumentInput.Correspondent), T("Korrespondent", "Correspondent"), _correspondent, T("Von wem es kommt. Ein neuer Name wird angelegt.", "Who it comes from. A new name is created."), _generalTab),
-                FormFields.Pair(_fields.Add(nameof(DocumentInput.DocumentType), T("Dokumenttyp", "Document type"), _type, tab: _generalTab), _projectField),
-                _fields.Add(nameof(DocumentInput.Tags), T("Tags", "Tags"), _tags, tab: _generalTab),
+                Field(nameof(DocumentInput.Title), T("Titel", "Title"), _title, "title", _generalTab),
+                FormFields.Pair(Field(nameof(DocumentInput.Date), T("Datum", "Date"), _date, "date", _generalTab, T("Das Datum des Schreibens.", "The date of the letter.")), _asnField),
+                _recipientField,
+                Field(nameof(DocumentInput.Correspondent), T("Korrespondent", "Correspondent"), _correspondent, "correspondent", _generalTab, T("Von wem es kommt. Ein neuer Name wird angelegt.", "Who it comes from. A new name is created.")),
+                FormFields.Pair(Field(nameof(DocumentInput.DocumentType), T("Dokumenttyp", "Document type"), _type, "type", _generalTab), Field(nameof(DocumentInput.Project), T("Projekt", "Project"), _project, "project", _generalTab)),
+                Field(nameof(DocumentInput.Tags), T("Tags", "Tags"), _tags, "tag", _generalTab),
             },
         };
         _invoiceTab.Content = new StackPanel
@@ -180,14 +197,14 @@ public sealed class DocumentPage : UserControl
             Children =
             {
                 FormFields.Pair(
-                    _fields.Add(nameof(DocumentInput.GrossAmount), T("Brutto", "Gross"), _gross, T("Der Betrag, der zu zahlen ist. Zwei der drei Beträge ergeben den dritten.", "The amount to be paid. Two of the three amounts give the third."), _invoiceTab),
+                    Field(nameof(DocumentInput.GrossAmount), T("Brutto", "Gross"), _gross, "amount", _invoiceTab, T("Der Betrag, der zu zahlen ist. Zwei der drei Beträge ergeben den dritten.", "The amount to be paid. Two of the three amounts give the third.")),
                     _fields.Add(nameof(DocumentInput.Currency), T("Währung", "Currency"), _currency, tab: _invoiceTab)),
                 FormFields.Pair(
                     _fields.Add(nameof(DocumentInput.NetAmount), T("Netto", "Net"), _net, tab: _invoiceTab),
                     _fields.Add(nameof(DocumentInput.TaxAmount), T("Steuer", "Tax"), _tax, tab: _invoiceTab)),
                 FormFields.Pair(
-                    _fields.Add(nameof(DocumentInput.InvoiceNumber), T("Rechnungsnummer", "Invoice number"), _invoiceNumber, tab: _invoiceTab),
-                    _fields.Add(nameof(DocumentInput.DueDate), T("Fällig am", "Due on"), _due, tab: _invoiceTab)),
+                    Field(nameof(DocumentInput.InvoiceNumber), T("Rechnungsnummer", "Invoice number"), _invoiceNumber, "number", _invoiceTab),
+                    Field(nameof(DocumentInput.DueDate), T("Fällig am", "Due on"), _due, "due", _invoiceTab)),
                 _invoiceFacts,
                 new ActionBar { Children = { _saveXml } },
             },
@@ -218,10 +235,21 @@ public sealed class DocumentPage : UserControl
         _tabs.Items.Add(_invoiceTab);
         _tabs.Items.Add(_textTab);
         _tabs.Items.Add(_fileTab);
-        _title.TextChanged += (_, _) => ShowPlannedPath();
-        _correspondent.TextChanged += (_, _) => ShowPlannedPath();
-        _type.TextChanged += (_, _) => ShowPlannedPath();
-        _date.TextChanged += (_, _) => ShowPlannedPath();
+        _title.TextChanged += (_, _) => OnEdited(isInPath: true);
+        _correspondent.TextChanged += (_, _) => OnEdited(isInPath: true);
+        _type.TextChanged += (_, _) => OnEdited(isInPath: true);
+        _date.TextChanged += (_, _) => OnEdited(isInPath: true);
+        _project.TextChanged += (_, _) => OnEdited(isInPath: false);
+        _gross.TextChanged += (_, _) => OnEdited(isInPath: false);
+        _invoiceNumber.TextChanged += (_, _) => OnEdited(isInPath: false);
+        _due.TextChanged += (_, _) => OnEdited(isInPath: false);
+        _tags.Changed += (_, _) => OnEdited(isInPath: false);
+        _storageLocation.SelectionChanged += (_, _) => OnEdited(isInPath: false);
+        _recipient.SelectionChanged += async (_, _) =>
+        {
+            OnEdited(isInPath: true);
+            await SaveRecipientAsync();
+        };
 
         // the pages
         var zoomOut = IconButton("zoom-out", T("Verkleinern", "Zoom out"));
@@ -299,6 +327,15 @@ public sealed class DocumentPage : UserControl
 
     internal NameBox CorrespondentBox => _correspondent;
 
+    internal RecipientBox RecipientBox => _recipient;
+
+    internal MatFormField RecipientField => _recipientField;
+
+    internal NameBox ProjectBox => _project;
+
+    /// <summary>The reasons shown at a field, by MatPaper's name of it ("recipient", "amount", "tag").</summary>
+    internal FieldReasonLine ReasonLine(string field) => _reasons[field];
+
     internal TextBox GrossBox => _gross;
 
     internal TagEditor TagBox => _tags;
@@ -373,7 +410,52 @@ public sealed class DocumentPage : UserControl
         _ = LoadPagesAsync(_document);
     }
 
+    /// <summary>A field that can say by what its value was recognised; <paramref name="reason"/> is MatPaper's name of it.</summary>
+    private MatFormField Field(string field, string label, Control box, string reason, TabItem tab, string? hint = null)
+    {
+        var content = new StackPanel { Children = { box } };
+        var formField = _fields.Add(field, label, content, hint, tab);
+        var line = new FieldReasonLine { Field = formField, Hint = hint };
+        content.Children.Add(line);
+        _reasons[reason] = line;
+        return formField;
+    }
+
+    private void OnEdited(bool isInPath)
+    {
+        if (_filling)
+        {
+            return;
+        }
+
+        foreach (var line in _reasons.Values)
+        {
+            line.Refresh();
+        }
+
+        MarkInvoiceTab();
+        if (isInPath)
+        {
+            ShowPlannedPath();
+        }
+    }
+
     private void Fill(DocumentRecord document)
+    {
+        _filling = true;
+        try
+        {
+            FillFields(document);
+        }
+        finally
+        {
+            _filling = false;
+        }
+
+        ShowPlannedPath();
+    }
+
+    private void FillFields(DocumentRecord document)
     {
         var meta = document.Meta;
         _frame.TitleText.Text = document.DisplayTitle;
@@ -381,12 +463,15 @@ public sealed class DocumentPage : UserControl
         {
             meta.Reviewed ? null : T("Im Eingang", "In the inbox"),
             meta.Correspondent,
+            meta.Recipient is { } recipient ? F("Für {0}", "For {0}", recipient) : null,
             meta.DocumentType,
             document.EffectiveDate.ToString("d", CultureInfo.CurrentCulture),
         }.Where(part => !string.IsNullOrEmpty(part)));
         _title.Text = meta.Title;
         _date.Value = meta.Date;
         _correspondent.Value = meta.Correspondent;
+        _recipient.Fill(meta.Recipient, none: true);
+        _recipientField.IsVisible = CatalogService.HasRecipients || meta.Recipient is not null;
         _type.Value = meta.DocumentType;
         _project.Value = meta.Project;
         _tags.Tags = meta.Tags;
@@ -407,13 +492,13 @@ public sealed class DocumentPage : UserControl
         var canFile = canWrite && DocumentService.CanChangeFiling;
         _title.IsReadOnly = !canFile;
         _date.IsReadOnly = !canFile;
-        _correspondent.IsEnabled = _type.IsEnabled = _project.IsEnabled = canFile;
+        _recipient.IsEnabled = _correspondent.IsEnabled = _type.IsEnabled = _project.IsEnabled = canFile;
         _asn.IsReadOnly = !canFile;
         _asnRange.IsEnabled = canFile;
         _asnRange.IsVisible = _ranges.Count > 1;
         _asnField.IsVisible = DocumentService.HasArchiveNumbers;
         _nextAsn.IsVisible = canFile;
-        _projectField.Hint = DocumentService.ProjectsMustExist ? T("Nur ein Projekt, das es auf dem MatPaper-Server schon gibt – er legt Projekte nicht über ein Dokument an.", "Only a project that already exists on the MatPaper server – it doesn’t create projects from a document.") : null;
+        _reasons["project"].Hint = DocumentService.ProjectsMustExist ? T("Nur ein Projekt, das es auf dem MatPaper-Server schon gibt – er legt Projekte nicht über ein Dokument an.", "Only a project that already exists on the MatPaper server – it doesn’t create projects from a document.") : null;
         _tags.IsReadOnly = !canWrite;
         _net.IsReadOnly = _tax.IsReadOnly = _gross.IsReadOnly = _currency.IsReadOnly = _invoiceNumber.IsReadOnly = !canWrite || meta.IsEInvoice;
         _due.IsReadOnly = !canWrite || meta.IsEInvoice;
@@ -445,6 +530,8 @@ public sealed class DocumentPage : UserControl
             _frame.Message.Show(T("Eine E-Rechnung: ihre Beträge sind die des Rechnungsstellers und bleiben, wie sie sind.", "An e-invoice: its amounts are the issuer’s and stay as they are."), InfoSeverity.Info);
         }
 
+        _filled = _values.ToDictionary(value => value.Key, value => value.Value.Get());
+        ShowReasons([]);
         FillFileFacts(document);
         FillInvoiceFacts(document);
         if (DocumentService.HasLibraryInbox)
@@ -460,8 +547,114 @@ public sealed class DocumentPage : UserControl
         }
 
         _ = LoadShareLinksAsync(document);
-        ShowPlannedPath();
     }
+
+    /// <summary>By what MatPaper recognised the values of the fields; a value typed since <see cref="Fill"/> hides its reason.</summary>
+    private void ShowReasons(IReadOnlyList<FieldReason> reasons)
+    {
+        foreach (var (field, line) in _reasons)
+        {
+            line.Show(reasons.Where(reason => reason.Field == field).Select(reason => (reason, reason.TagName, Holds(reason))));
+        }
+
+        MarkInvoiceTab();
+
+        Func<bool> Holds(FieldReason reason)
+        {
+            if (reason.TagName is { } tag)
+            {
+                return () => _tags.Tags.Contains(tag, StringComparer.CurrentCultureIgnoreCase);
+            }
+
+            var recipient = _document?.Meta.Recipient;
+            var location = _document?.Remote?.StorageLocationId;
+            return reason.Field switch
+            {
+                "recipient" => () => recipient is not null && _recipient.Value == recipient,
+                "location" => () => location is not null && ChosenLocation?.Id == location,
+                _ => () => _values[reason.Field].Get() == _filled[reason.Field] && (_filled[reason.Field].Length > 0 || ReasonTexts.IsNameProposal(reason)),
+            };
+        }
+    }
+
+    /// <summary>"Rechnung" gets a mark while it has a value to check: nobody looks for it behind a closed tab.</summary>
+    private void MarkInvoiceTab()
+    {
+        var isUnsure = _reasons["amount"].IsUnsure || _reasons["number"].IsUnsure || _reasons["due"].IsUnsure;
+        if (isUnsure == _invoiceTab.Header is string)
+        {
+            var title = T("Rechnung", "Invoice");
+            var mark = new MatIcon { Icon = "alert", Size = 15, VerticalAlignment = VerticalAlignment.Center };
+            mark.Use(MatIcon.ForegroundProperty, Tones.Text(Tone.Warning));
+            _invoiceTab.Header = isUnsure ? new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new TextBlock { Text = title }, mark } } : title;
+            ToolTip.SetTip(_invoiceTab, isUnsure ? T("Bitte prüfen", "Please check") : null);
+            AutomationProperties.SetName(_invoiceTab, isUnsure ? title + " – " + T("Bitte prüfen", "Please check") : title);
+        }
+    }
+
+    /// <summary>
+    /// Another recipient of a document in MatPaper's inbox: saved at once, because MatPaper then sets its tags, project and storage location itself. The page
+    /// shows the answer; what was typed before and not saved yet stays typed.
+    /// </summary>
+    private async Task SaveRecipientAsync()
+    {
+        if (_filling || _document is not { } document || document.Meta.Reviewed || document.IsIgnored || !DocumentService.RecipientsHavePresets || _recipient.Value == document.Meta.Recipient)
+        {
+            return;
+        }
+
+        _fields.Clear();
+        _frame.Message.Hide();
+        var wasReady = _review.IsEnabled;
+        _recipient.IsEnabled = _review.IsEnabled = _save.IsEnabled = false;
+        try
+        {
+            var changed = await DocumentService.SetRecipientAsync(document.Id, _recipient.Value);
+            if (_document?.Id != document.Id)
+            {
+                return;
+            }
+
+            var typed = _values.Where(value => value.Value.Get() != _filled[value.Key]).ToDictionary(value => value.Key, value => value.Value.Get());
+            var added = _tags.Tags.Except(document.Meta.Tags, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var removed = document.Meta.Tags.Except(_tags.Tags, StringComparer.CurrentCultureIgnoreCase).ToList();
+            _typedLocation = ChosenLocation is { } location && location.Id != (document.Remote?.StorageLocationId ?? _locations[0].Id) ? location.Name : null;
+            _document = changed;
+            Fill(changed);
+            foreach (var (field, text) in typed)
+            {
+                _values[field].Set(text);
+            }
+
+            if (added.Count > 0 || removed.Count > 0)
+            {
+                _tags.Tags = [.. changed.Meta.Tags.Except(removed, StringComparer.CurrentCultureIgnoreCase).Union(added, StringComparer.CurrentCultureIgnoreCase)];
+            }
+
+            var hasPreset = changed.Meta.Project != document.Meta.Project || !changed.Meta.Tags.ToHashSet().SetEquals(document.Meta.Tags) || changed.Remote?.StorageLocationId != document.Remote?.StorageLocationId;
+            _frame.Message.Show(hasPreset ? T("Empfänger gespeichert, die Vorauswahl ist eingetragen.", "Recipient saved, its preset is filled in.") : T("Empfänger gespeichert.", "Recipient saved."), InfoSeverity.Success);
+        }
+        catch (BusinessException exception)
+        {
+            if (_document?.Id != document.Id)
+            {
+                return;
+            }
+
+            _filling = true;
+            _recipient.Fill(document.Meta.Recipient, none: true);
+            _filling = false;
+            _recipient.IsEnabled = _save.IsEnabled = true;
+            _review.IsEnabled = wasReady;
+            OnEdited(isInPath: true);
+            if (!_fields.ShowError(exception.Field, exception.Message))
+            {
+                _frame.Message.Show(exception.Message, InfoSeverity.Error);
+            }
+        }
+    }
+
+    private StorageLocation? ChosenLocation => _storageLocation.SelectedIndex is >= 0 and var index && index < _locations.Count ? _locations[index] : null;
 
     /// <summary>The e-invoice facts MatPaper read from its data (read-only) and its XML.</summary>
     private void FillInvoiceFacts(DocumentRecord document)
@@ -545,9 +738,11 @@ public sealed class DocumentPage : UserControl
 
             _locations = locations;
             _storageLocation.ItemsSource = locations.Select(location => location.Name).ToList();
-            var meant = locations.ToList().FindIndex(location => location.Id == document.Remote?.StorageLocationId);
+            var meant = locations.ToList().FindIndex(location => _typedLocation is null ? location.Id == document.Remote?.StorageLocationId : location.Name == _typedLocation);
+            _typedLocation = null;
             _storageLocation.SelectedIndex = locations.Count == 0 ? -1 : Math.Max(0, meant);
             _filingMode.SelectedIndex = 0;
+            ShowReasons(proposals.Reasons);
             if (!canFile)
             {
                 return;
@@ -556,6 +751,12 @@ public sealed class DocumentPage : UserControl
             foreach (var name in proposals.NewCorrespondents)
             {
                 _proposals.Children.Add(Proposal("user", F("Neuer Korrespondent: {0}", "New correspondent: {0}", name), () => _correspondent.Value = name));
+            }
+
+            // a name MatAi read that no correspondent has yet
+            if (proposals.Reasons.FirstOrDefault(ReasonTexts.IsNameProposal) is { Value: { } proposed } && _correspondent.Value is null && !proposals.NewCorrespondents.Contains(proposed, StringComparer.CurrentCultureIgnoreCase))
+            {
+                _proposals.Children.Add(Proposal("user", F("Neuer Korrespondent: {0}", "New correspondent: {0}", proposed), () => _correspondent.Value = proposed));
             }
 
             if (proposals.ExistingCorrespondent is { } existing && !existing.Equals(_correspondent.Value, StringComparison.CurrentCultureIgnoreCase))
@@ -854,6 +1055,11 @@ public sealed class DocumentPage : UserControl
             parts.Add(F("Korrespondent {0}", "Correspondent {0}", correspondent));
         }
 
+        if (suggestion.Recipient is { } recipient && document.Meta.Recipient is null)
+        {
+            parts.Add(F("Empfänger {0}", "Recipient {0}", recipient));
+        }
+
         if (suggestion.DocumentType is { } type && type != document.Meta.DocumentType)
         {
             parts.Add(F("Typ {0}", "Type {0}", type));
@@ -888,6 +1094,11 @@ public sealed class DocumentPage : UserControl
 
         _correspondent.Value = suggestion.Correspondent ?? _correspondent.Value;
         _type.Value = suggestion.DocumentType ?? _type.Value;
+        if (_recipient.Value is null && suggestion.Recipient is { } recipient)
+        {
+            _recipient.Choose(recipient);
+        }
+
         if (suggestion.Date is { } date)
         {
             _date.Value = date;
@@ -946,7 +1157,7 @@ public sealed class DocumentPage : UserControl
             // MatPaper's inbox: into the storage location chosen, the found file kept or filed by the template
             input = input with
             {
-                StorageLocationId = _storageLocation.SelectedIndex >= 0 && _storageLocation.SelectedIndex < _locations.Count ? _locations[_storageLocation.SelectedIndex].Id : null,
+                StorageLocationId = ChosenLocation?.Id,
                 Filing = _filingMode.SelectedIndex == 1 ? FilingMode.ByTemplate : FilingMode.KeepPlace,
             };
         }
@@ -1014,6 +1225,7 @@ public sealed class DocumentPage : UserControl
             Title = _title.Text ?? "",
             Date = date,
             Correspondent = _correspondent.Value,
+            Recipient = _recipientField.IsVisible ? _recipient.Value : _document.Meta.Recipient,
             DocumentType = _type.Value,
             Project = _project.Value,
             Tags = _tags.Tags,

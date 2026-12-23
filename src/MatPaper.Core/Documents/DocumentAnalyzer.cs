@@ -6,8 +6,8 @@ namespace MatPaper.Core.Documents;
 
 /// <summary>
 /// Suggestions for a new document from its text, like MatPaper's analysis: the date (the first plausible date of the text), the correspondent (the words of its
-/// <see cref="CatalogEntry.MatchPattern"/> or its name), the document type (its words or the usual words of a German letter), the amount to pay and the invoice
-/// number. The person confirms them in the inbox; nothing is a fact before that.
+/// <see cref="CatalogEntry.MatchPattern"/> or its name), the recipient (one of its names or its address), the document type (its words or the usual words of a
+/// German letter), the amount to pay and the invoice number. The person confirms them in the inbox; nothing is a fact before that.
 /// </summary>
 public static partial class DocumentAnalyzer
 {
@@ -34,13 +34,18 @@ public static partial class DocumentAnalyzer
 
     public static DocumentSuggestion Suggest(string text, string fileName, IReadOnlyList<CatalogEntry> catalog, DateOnly today)
     {
-        var correspondent = FindCorrespondent(text, catalog.Where(entry => entry.Kind == CatalogKind.Correspondent));
+        var recipient = FindRecipient(text, catalog.Where(entry => entry.Kind == CatalogKind.Recipient));
+
+        // the names of the recipient stand in every letter to it: no correspondent for this one
+        var own = catalog.Where(entry => entry.Kind == CatalogKind.Recipient && entry.Name == recipient).SelectMany(entry => entry.OtherNames.Prepend(entry.Name)).ToList();
+        var correspondent = FindCorrespondent(text, catalog.Where(entry => entry.Kind == CatalogKind.Correspondent && !own.Contains(entry.Name, StringComparer.CurrentCultureIgnoreCase)));
         var type = FindType(text, catalog.Where(entry => entry.Kind == CatalogKind.DocumentType));
         var (gross, currency) = FindAmount(text);
         return new DocumentSuggestion
         {
             Date = FindDate(text, today),
             Correspondent = correspondent,
+            Recipient = recipient,
             DocumentType = type,
             GrossAmount = gross,
             Currency = currency,
@@ -110,6 +115,49 @@ public static partial class DocumentAnalyzer
 
         return best?.Name;
     }
+
+    /// <summary>
+    /// For whom a letter is: the recipient whose name (or one of its other names) and street stand in the text; the name counts more than the street. Null when
+    /// two are named alike – a person has to say which.
+    /// </summary>
+    public static string? FindRecipient(string text, IEnumerable<CatalogEntry> recipients)
+    {
+        var list = recipients.ToList();
+        var names = list.SelectMany(entry => entry.OtherNames.Prepend(entry.Name).Where(name => name.Trim().Length >= 3).Select(name => (Entry: entry, Words: Spaced(name))))
+            .OrderByDescending(name => name.Words.Length);
+        var named = new HashSet<string>();
+        var rest = text;
+        foreach (var (entry, words) in names)
+        {
+            // the longest name first, and its place counts once: "Max Muster" is not meant where "Max Muster GmbH" stands
+            var pattern = $@"(?<![\p{{L}}\p{{N}}]){words}(?![\p{{L}}\p{{N}}])";
+            var without = Regex.Replace(rest, pattern, " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            if (without != rest)
+            {
+                named.Add(entry.Name);
+                rest = without;
+            }
+        }
+
+        var plain = Street(text);
+        var scored = list
+            .Select(entry => (entry.Name, Score: (named.Contains(entry.Name) ? 2 : 0) + (StreetOf(entry.Address) is { } street && Regex.IsMatch(plain, Regex.Escape(street) + @"(?![\p{L}\p{N}])", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)) ? 1 : 0)))
+            .Where(entry => entry.Score > 0)
+            .OrderByDescending(entry => entry.Score)
+            .ToList();
+        return scored.Count == 0 || (scored.Count > 1 && scored[0].Score == scored[1].Score) ? null : scored[0].Name;
+
+        static string Spaced(string name) => string.Join(@"\s+", name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape));
+
+        // the line of an address with the number of the house ("Musterstraße 12")
+        static string? StreetOf(string address) => address.Split('\n', ',').Select(line => Street(line).Trim())
+            .FirstOrDefault(line => line.Length >= 5 && char.IsLetter(line[0]) && line.Any(char.IsDigit));
+    }
+
+    /// <summary>A text for comparing streets: lower case, single spaces, "Straße", "Strasse" and "Str." the same.</summary>
+    private static string Street(string text) =>
+        string.Join(' ', text.ToLowerInvariant().Replace("straße", "str.", StringComparison.Ordinal).Replace("strasse", "str.", StringComparison.Ordinal)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>The type of the library whose words come first in the first part of the text (the letter's head).</summary>
     public static string? FindType(string text, IEnumerable<CatalogEntry> types)

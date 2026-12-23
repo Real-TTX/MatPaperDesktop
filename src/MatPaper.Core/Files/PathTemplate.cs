@@ -6,15 +6,16 @@ namespace MatPaper.Core.Files;
 
 /// <summary>
 /// Where a filed document lies – a port of MatPaper's <c>DocumentStorageService.BuildRelativePath</c> (German words for missing values), so both programs file a
-/// document under the same path. Tokens: <c>{Correspondent} {Year} {Month} {DocumentType} {Date} {Title} {Ext} {Asn} {Id} {Token}</c>.
+/// document under the same path. Tokens: <c>{Correspondent} {Recipient} {Year} {Month} {DocumentType} {Date} {Title} {Ext} {Asn} {Id} {Token}</c>.
 /// </summary>
 public static class PathTemplate
 {
     public const string NoCorrespondent = "Unsortiert";
+    public const string NoRecipient = "Ohne Empfänger";
     public const string NoType = "Ohne Typ";
     public const string NoTitle = "Ohne Titel";
 
-    public static readonly string[] Tokens = ["{Correspondent}", "{Year}", "{Month}", "{DocumentType}", "{Date}", "{Title}", "{Ext}", "{Asn}", "{Id}", "{Token}"];
+    public static readonly string[] Tokens = ["{Correspondent}", "{Recipient}", "{Year}", "{Month}", "{DocumentType}", "{Date}", "{Title}", "{Ext}", "{Asn}", "{Id}", "{Token}"];
 
     private static readonly char[] InvalidSegmentChars = ['<', '>', ':', '"', '|', '?', '*'];
 
@@ -29,6 +30,7 @@ public static class PathTemplate
         var tokens = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["{Correspondent}"] = SanitizeTokenValue(string.IsNullOrWhiteSpace(meta.Correspondent) ? NoCorrespondent : meta.Correspondent),
+            ["{Recipient}"] = SanitizeTokenValue(string.IsNullOrWhiteSpace(meta.Recipient) ? NoRecipient : meta.Recipient),
             ["{Year}"] = date.ToString("yyyy", CultureInfo.InvariantCulture),
             ["{Month}"] = date.ToString("MM", CultureInfo.InvariantCulture),
             ["{DocumentType}"] = SanitizeTokenValue(string.IsNullOrWhiteSpace(meta.DocumentType) ? NoType : meta.DocumentType),

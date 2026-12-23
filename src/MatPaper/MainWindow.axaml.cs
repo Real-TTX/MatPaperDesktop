@@ -650,7 +650,7 @@ public partial class MainWindow : MatWindow
 
     private void RefreshSidebar()
     {
-        Sidebar.ShowCatalog(Enum.GetValues<CatalogKind>().ToDictionary(kind => kind, CatalogService.List));
+        Sidebar.ShowCatalog(Enum.GetValues<CatalogKind>().Where(CatalogService.IsListed).ToDictionary(kind => kind, CatalogService.List));
         Sidebar.ShowSearches(SearchService.List());
         Sidebar.ShowInboxCount(DocumentService.Count(DocumentScope.Inbox));
     }

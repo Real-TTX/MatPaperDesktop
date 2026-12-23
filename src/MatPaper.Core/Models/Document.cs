@@ -18,6 +18,9 @@ public sealed record DocumentMeta
 
     public string? Correspondent { get; init; }
 
+    /// <summary>For whom the document is: one of the companies or persons of the library (MatPaper's recipient).</summary>
+    public string? Recipient { get; init; }
+
     public string? DocumentType { get; init; }
 
     public string? Project { get; init; }
@@ -54,7 +57,7 @@ public sealed record DocumentMeta
     public bool HasAmount => GrossAmount is not null || NetAmount is not null;
 
     public bool Equivalent(DocumentMeta other) =>
-        Token == other.Token && Title == other.Title && Date == other.Date && Correspondent == other.Correspondent && DocumentType == other.DocumentType &&
+        Token == other.Token && Title == other.Title && Date == other.Date && Correspondent == other.Correspondent && Recipient == other.Recipient && DocumentType == other.DocumentType &&
         Project == other.Project && Tags.SequenceEqual(other.Tags) && Reviewed == other.Reviewed && OriginalFileName == other.OriginalFileName &&
         ArchiveSerialNumber == other.ArchiveSerialNumber && ArchiveNumberPrefix == other.ArchiveNumberPrefix && InvoiceNumber == other.InvoiceNumber && NetAmount == other.NetAmount && TaxAmount == other.TaxAmount &&
         GrossAmount == other.GrossAmount && Currency == other.Currency && DueDate == other.DueDate && IsEInvoice == other.IsEInvoice;
@@ -120,18 +123,21 @@ public sealed record DocumentRecord
     public bool IsImage => ContentType.StartsWith("image/", StringComparison.Ordinal);
 }
 
-/// <summary>The four kinds of names documents are sorted by.</summary>
+/// <summary>The kinds of names documents are sorted by.</summary>
 public enum CatalogKind
 {
     Correspondent = 0,
     DocumentType = 1,
     Tag = 2,
     Project = 3,
+
+    /// <summary>For whom documents are: the companies and persons of the library.</summary>
+    Recipient = 4,
 }
 
 /// <summary>
-/// A correspondent, document type, tag or project of a library (<c>.thixpaper/catalog.json</c>). Documents name them; a name used by a document that the
-/// catalog does not list yet is listed too.
+/// A correspondent, document type, tag or project of a library (<c>.thixpaper/catalog.json</c>), or a recipient (<c>recipients.json</c>). Documents name them; a
+/// name used by a document that the library does not list yet is listed too.
 /// </summary>
 public sealed record CatalogEntry
 {
@@ -156,8 +162,14 @@ public sealed record CatalogEntry
     /// <summary>MatPaper: a correspondent's phone number.</summary>
     public string Phone { get; init; } = "";
 
-    /// <summary>MatPaper: a correspondent's postal address.</summary>
+    /// <summary>A recipient's postal address (it helps to recognise their letters); MatPaper: a correspondent's too.</summary>
     public string Address { get; init; } = "";
+
+    /// <summary>Recipients: how else they are written in letters ("Firma A", "Max u. Erika Muster").</summary>
+    public IReadOnlyList<string> OtherNames { get; init; } = [];
+
+    /// <summary>Recipients: a person, not a company.</summary>
+    public bool IsPerson { get; init; }
 
     /// <summary>MatPaper: a project of the common area (everybody sees it).</summary>
     public bool IsCommon { get; init; }
@@ -205,6 +217,12 @@ public sealed record DocumentFilter
 
     public string? Correspondent { get; init; }
 
+    public string? Recipient { get; init; }
+
+    /// <summary>Only documents that have no recipient (then without <see cref="Recipient"/>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WithoutRecipient { get; init; }
+
     public string? DocumentType { get; init; }
 
     public string? Project { get; init; }
@@ -215,7 +233,7 @@ public sealed record DocumentFilter
 
     public DateOnly? To { get; init; }
 
-    public bool IsEmpty => Text.Length == 0 && Correspondent is null && DocumentType is null && Project is null && Tags.Count == 0 && From is null && To is null;
+    public bool IsEmpty => Text.Length == 0 && Correspondent is null && Recipient is null && !WithoutRecipient && DocumentType is null && Project is null && Tags.Count == 0 && From is null && To is null;
 }
 
 public sealed record DocumentQuery
@@ -261,6 +279,8 @@ public sealed record DocumentSuggestion
     public DateOnly? Date { get; init; }
 
     public string? Correspondent { get; init; }
+
+    public string? Recipient { get; init; }
 
     public string? DocumentType { get; init; }
 

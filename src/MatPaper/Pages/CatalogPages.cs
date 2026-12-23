@@ -13,8 +13,9 @@ using MatPaper.Dialogs;
 namespace MatPaper.Pages;
 
 /// <summary>
-/// The list of one kind of names – Korrespondenten, Dokumenttypen, Tags or Projekte – in one code: the toolbar (search, sort), the table (name, colour, words that
-/// point to it, number of documents), the actions below (Dokumente zeigen, Neu, Bearbeiten, gap, Löschen) and the pages.
+/// The list of one kind of names – Korrespondenten, Empfänger, Dokumenttypen, Tags or Projekte – in one code: the toolbar (search, sort), the table (name, colour,
+/// words that point to it, number of documents), the actions below (Dokumente zeigen, Neu, Bearbeiten, In MatPaper öffnen for its recipients, gap, Löschen) and
+/// the pages.
 /// </summary>
 public sealed class CatalogPage : UserControl
 {
@@ -26,13 +27,14 @@ public sealed class CatalogPage : UserControl
     private readonly Button _show = Ui.Button("file-text", T("Dokumente zeigen", "Show documents"), "MatButton.Primary");
     private readonly Button _add = Ui.Button("plus", T("Neu", "New"));
     private readonly Button _edit = Ui.Button("edit", T("Bearbeiten", "Edit"));
+    private readonly Button _web = Ui.Button("external", T("In MatPaper öffnen", "Open in MatPaper"));
     private readonly Button _delete = Ui.Button("trash", T("Löschen", "Delete"), "MatButton.Danger");
     private CatalogKind _kind;
 
     public CatalogPage()
     {
         _list = new EntryList<CatalogEntry>(T("Suchen", "Search"), T("Einträge", "Entries"), () => CatalogService.List(_kind),
-            (entry, search) => EntryList<CatalogEntry>.Has(entry.Name, search) || EntryList<CatalogEntry>.Has(entry.MatchPattern, search) || EntryList<CatalogEntry>.Has(entry.Notes, search),
+            (entry, search) => EntryList<CatalogEntry>.Has(entry.Name, search) || EntryList<CatalogEntry>.Has(WordsOf(entry), search) || EntryList<CatalogEntry>.Has(entry.Notes, search),
             entry => entry.Name);
         _sort = _list.Toolbar.AddChoice(T("Sortierung", "Sort"), Sorts, 170);
         _list.Arrange = entries => _sort.SelectedIndex == 1
@@ -40,7 +42,7 @@ public sealed class CatalogPage : UserControl
             : entries.OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase);
         _list.Table
             .AddColumn("Name", "3*", NameCell)
-            .AddColumn(T("Erkennen an", "Recognize by"), "3*", entry => DataTable<CatalogEntry>.TextCell(entry.MatchPattern, "Mat.TextMuted"))
+            .AddColumn(T("Erkennen an", "Recognize by"), "3*", entry => DataTable<CatalogEntry>.TextCell(WordsOf(entry), "Mat.TextMuted"))
             .AddColumn(T("Dokumente", "Documents"), "110", entry => DataTable<CatalogEntry>.TextCell(Formats.Count(entry.DocumentCount)), alignRight: true);
         _list.Table.ItemActivated += (_, entry) => Ui.MainOf(this)?.ShowCatalogForm(_kind, entry.Name);
         _list.Table.SelectionChanged += (_, _) => UpdateActions();
@@ -57,6 +59,13 @@ public sealed class CatalogPage : UserControl
             if (_list.Table.SelectedItem is { } entry)
             {
                 Ui.MainOf(this)?.ShowCatalogForm(_kind, entry.Name);
+            }
+        };
+        _web.Click += (_, _) =>
+        {
+            if (CatalogService.WebPage(_kind) is { } url)
+            {
+                Ui.OpenExternal(url);
             }
         };
         _delete.Click += async (_, _) =>
@@ -79,7 +88,7 @@ public sealed class CatalogPage : UserControl
         ActionBar.SetSeparated(_delete, true);
         _frame.SetToolbar(_list.Toolbar);
         _frame.Body = _list.Table;
-        _frame.SetFooter(new ActionBar { Children = { _show, _add, _edit, _delete } }, _list.Pager);
+        _frame.SetFooter(new ActionBar { Children = { _show, _add, _edit, _web, _delete } }, _list.Pager);
         Content = _frame;
         Ui.WhileShown(this, () => LibraryService.Changed += OnChanged, () => LibraryService.Changed -= OnChanged, Refresh);
     }
@@ -87,6 +96,11 @@ public sealed class CatalogPage : UserControl
     public CatalogKind Kind => _kind;
 
     internal DataTable<CatalogEntry> Table => _list.Table;
+
+    internal Button WebButton => _web;
+
+    /// <summary>What an entry is recognised by: the words of a correspondent or type, the other names of a recipient.</summary>
+    private static string WordsOf(CatalogEntry entry) => entry.Kind == CatalogKind.Recipient ? string.Join(", ", entry.OtherNames) : entry.MatchPattern;
 
     public void Show(CatalogKind kind)
     {
@@ -97,6 +111,7 @@ public sealed class CatalogPage : UserControl
             CatalogKind.Correspondent => T("Von wem deine Dokumente kommen. Neue Dokumente bekommen den Korrespondenten, dessen Name oder Wörter im Text stehen.", "Who your documents come from. New documents get the correspondent whose name or words appear in the text."),
             CatalogKind.DocumentType => T("Rechnung, Vertrag, Bescheid … Der Typ ist Teil der Ablage und wird aus den Wörtern des Textes vorgeschlagen.", "Invoice, contract, notice … The type is part of the filing and is suggested from the words of the text."),
             CatalogKind.Tag => T("Schlagworte mit Farbe. Ein Dokument hat beliebig viele; ziehe Dokumente im Menü auf einen Tag.", "Tags with a color. A document can have any number of them; drag documents onto a tag in the menu."),
+            CatalogKind.Recipient => T("Für wen deine Dokumente sind: deine Firmen und Personen.", "Who your documents are for: your companies and persons."),
             _ => T("Dokumente, die zu einem Vorhaben gehören – eine Renovierung, ein Umzug, ein Auftrag.", "Documents that belong to an undertaking – a renovation, a move, an order."),
         };
         _frame.Message.Hide();
@@ -128,6 +143,7 @@ public sealed class CatalogPage : UserControl
         var chosen = _list.Table.SelectedItem;
         _show.IsEnabled = chosen is not null;
         _add.IsEnabled = CatalogService.CanEditKind(_kind);
+        _web.IsVisible = CatalogService.WebPage(_kind) is not null;
         _edit.IsEnabled = chosen is not null;
         _delete.IsEnabled = chosen is not null && CatalogService.CanEditEntry(chosen) && !AccessPolicy.IsDeleteDisabled;
     }
@@ -143,9 +159,9 @@ public sealed class CatalogPage : UserControl
 }
 
 /// <summary>
-/// Creates or edits a correspondent, type, tag or project: name; a colour for tags and projects; the words that point to a correspondent or type; notes. Only the
-/// fields of the kind show. A new name goes into every document that had the old one. In MatPaper a correspondent also has e-mail, phone and address, a project
-/// "gemeinsam" and its owner; a document type is read-only for somebody who is no administrator, a project of somebody else too.
+/// Creates or edits a correspondent, recipient, type, tag or project: name; a colour for tags and projects; the words that point to a correspondent or type; whether a
+/// recipient is a company or a person, its other names and its address; notes. Only the fields of the kind show. A new name goes into every document that had the old one. In MatPaper a correspondent also has e-mail, phone and address, a project
+/// "gemeinsam" and its owner; a document type is read-only for somebody who is no administrator, a project of somebody else too, a recipient for everybody.
 /// </summary>
 public sealed class CatalogForm : UserControl
 {
@@ -157,6 +173,8 @@ public sealed class CatalogForm : UserControl
     private readonly TextBox _color = new() { Watermark = "#2e7d32", MaxLength = 7 };
     private readonly WrapPanel _swatches = new();
     private readonly TextBox _match = new() { Watermark = "Stadtwerke, SWL" };
+    private readonly ComboBox _recipientKind = new() { ItemsSource = new[] { T("Firma", "Company"), T("Person", "Person") }, MinWidth = 240 };
+    private readonly TextBox _otherNames = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60 };
     private readonly TextBox _email = new() { Watermark = "info@stadtwerke.de" };
     private readonly TextBox _phone = new();
     private readonly TextBox _address = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60 };
@@ -164,6 +182,8 @@ public sealed class CatalogForm : UserControl
     private readonly TextBox _notes = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 80 };
     private readonly MatFormField _colorField;
     private readonly MatFormField _matchField;
+    private readonly MatFormField _recipientKindField;
+    private readonly MatFormField _otherNamesField;
     private readonly MatFormField _emailField;
     private readonly MatFormField _phoneField;
     private readonly MatFormField _addressField;
@@ -182,6 +202,8 @@ public sealed class CatalogForm : UserControl
         AutomationProperties.SetName(_name, "Name");
         AutomationProperties.SetName(_color, T("Farbe", "Color"));
         AutomationProperties.SetName(_match, T("Erkennen an", "Recognize by"));
+        AutomationProperties.SetName(_recipientKind, T("Art", "Kind"));
+        AutomationProperties.SetName(_otherNames, T("Weitere Namen", "Other names"));
         AutomationProperties.SetName(_email, T("E-Mail", "Email"));
         AutomationProperties.SetName(_phone, T("Telefon", "Phone"));
         AutomationProperties.SetName(_address, T("Adresse", "Address"));
@@ -197,6 +219,8 @@ public sealed class CatalogForm : UserControl
 
         _colorField = _fields.Add(nameof(CatalogInput.Color), T("Farbe", "Color"), new StackPanel { Spacing = 6, Children = { _swatches, _color } }, T("Leer: die Farbe von MatPaper.", "Empty: MatPaper’s color."));
         _matchField = _fields.Add(nameof(CatalogInput.MatchPattern), T("Erkennen an", "Recognize by"), _match, T("Wörter im Text, durch Komma getrennt. Leer: der Name selbst.", "Words in the text, separated by commas. Empty: the name itself."));
+        _recipientKindField = _fields.Add(nameof(CatalogInput.IsPerson), T("Art", "Kind"), _recipientKind);
+        _otherNamesField = _fields.Add(nameof(CatalogInput.OtherNames), T("Weitere Namen", "Other names"), _otherNames, T("So steht der Empfänger auch in Briefen, ein Name pro Zeile.", "How letters also name the recipient, one name per line."));
         _emailField = _fields.Add(nameof(CatalogInput.Email), T("E-Mail", "Email"), _email);
         _phoneField = _fields.Add(nameof(CatalogInput.Phone), T("Telefon", "Phone"), _phone);
         _addressField = _fields.Add(nameof(CatalogInput.Address), T("Adresse", "Address"), _address);
@@ -209,8 +233,10 @@ public sealed class CatalogForm : UserControl
             Children =
             {
                 _fields.Add(nameof(CatalogInput.Name), "Name", _name),
+                _recipientKindField,
                 _colorField,
                 _matchField,
+                _otherNamesField,
                 FormFields.Pair(_emailField, _phoneField),
                 _addressField,
                 _commonRow,
@@ -252,6 +278,10 @@ public sealed class CatalogForm : UserControl
 
     internal TextBox EmailBox => _email;
 
+    internal ComboBox RecipientKindBox => _recipientKind;
+
+    internal TextBox OtherNamesBox => _otherNames;
+
     internal TextBox PhoneBox => _phone;
 
     internal TextBox AddressBox => _address;
@@ -289,6 +319,8 @@ public sealed class CatalogForm : UserControl
         _name.Text = entry?.Name ?? "";
         _color.Text = entry?.Color ?? "";
         _match.Text = entry?.MatchPattern ?? "";
+        _recipientKind.SelectedIndex = entry?.IsPerson == true ? 1 : 0;
+        _otherNames.Text = string.Join("\n", entry?.OtherNames ?? []);
         _email.Text = entry?.Email ?? "";
         _phone.Text = entry?.Phone ?? "";
         _address.Text = entry?.Address ?? "";
@@ -297,11 +329,14 @@ public sealed class CatalogForm : UserControl
         _colorField.IsVisible = kind is CatalogKind.Tag or CatalogKind.Project;
         _colorField.Hint = contacts && kind == CatalogKind.Tag ? T("Leer: Grau.", "Empty: gray.") : T("Leer: die Farbe von MatPaper.", "Empty: MatPaper’s color.");
         _matchField.IsVisible = kind is CatalogKind.Correspondent or CatalogKind.DocumentType;
-        _emailField.IsVisible = _phoneField.IsVisible = _addressField.IsVisible = contacts && kind == CatalogKind.Correspondent;
+        _emailField.IsVisible = _phoneField.IsVisible = contacts && kind == CatalogKind.Correspondent;
+        _addressField.IsVisible = kind == CatalogKind.Recipient || (contacts && kind == CatalogKind.Correspondent);
+        _addressField.Hint = kind == CatalogKind.Recipient ? T("Daran werden Briefe erkannt.", "Letters are recognized by it.") : null;
+        _recipientKindField.IsVisible = _otherNamesField.IsVisible = kind == CatalogKind.Recipient;
         _commonRow.IsVisible = contacts && kind == CatalogKind.Project;
 
         // MatPaper keeps notes only for correspondents
-        _notesField.IsVisible = !contacts || kind == CatalogKind.Correspondent;
+        _notesField.IsVisible = !contacts || kind is CatalogKind.Correspondent or CatalogKind.Recipient;
         _usage.Text = entry is null ? "" : entry.DocumentCount == 1 ? T("1 Dokument hat diesen Eintrag.", "1 document has this entry.") : CatalogService.KeepsDocuments
             ? F("{0} Dokumente haben diesen Eintrag. Ein neuer Name gilt auf dem MatPaper-Server sofort für sie alle.", "{0} documents have this entry. A new name applies to all of them on the MatPaper server right away.", Formats.Count(entry.DocumentCount))
             : F("{0} Dokumente haben diesen Eintrag. Ein neuer Name ändert sie alle.", "{0} documents have this entry. A new name changes all of them.", Formats.Count(entry.DocumentCount));
@@ -309,16 +344,23 @@ public sealed class CatalogForm : UserControl
         _canEdit = entry is null ? CatalogService.CanEditKind(kind) : CatalogService.CanEditEntry(entry);
         _save.IsEnabled = _delete.IsEnabled = _canEdit;
         _name.IsReadOnly = _color.IsReadOnly = _match.IsReadOnly = _email.IsReadOnly = _phone.IsReadOnly = _address.IsReadOnly = _notes.IsReadOnly = !_canEdit;
-        _common.IsEnabled = _swatches.IsEnabled = _canEdit;
+        _otherNames.IsReadOnly = !_canEdit;
+        _common.IsEnabled = _swatches.IsEnabled = _recipientKind.IsEnabled = _canEdit;
         if (!_canEdit)
         {
+            // MatPaper tells only its administrators more than the name and the kind of a recipient
+            _otherNamesField.IsVisible &= !string.IsNullOrEmpty(_otherNames.Text);
+            _addressField.IsVisible &= kind != CatalogKind.Recipient || !string.IsNullOrEmpty(_address.Text);
+            _notesField.IsVisible &= kind != CatalogKind.Recipient || !string.IsNullOrEmpty(_notes.Text);
             _frame.Message.Show(ReadOnlyReason(kind, entry), InfoSeverity.Info);
         }
     }
 
     /// <summary>Why the entry cannot be changed here.</summary>
     internal static string ReadOnlyReason(CatalogKind kind, CatalogEntry? entry) =>
-        CatalogService.CanEdit && kind == CatalogKind.DocumentType && !CatalogService.CanEditKind(kind)
+        kind == CatalogKind.Recipient && LibraryService.Current is { Kind: LibraryKind.MatPaper }
+            ? CatalogService.RecipientsManagedMessage
+            : CatalogService.CanEdit && kind == CatalogKind.DocumentType && !CatalogService.CanEditKind(kind)
             ? T("Dokumenttypen verwaltet auf dem MatPaper-Server ein Administrator – du siehst sie hier nur.", "Document types are managed by an administrator on the MatPaper server – you can only view them here.")
             : CatalogService.CanEdit && entry is { CanEdit: false }
                 ? F("Dieses Projekt ändert nur, wem es gehört ({0}), oder ein Administrator.", "Only the owner of this project ({0}) or an administrator can change it.", entry.Owner ?? T("jemand anderem", "someone else"))
@@ -342,6 +384,8 @@ public sealed class CatalogForm : UserControl
                 Email = _emailField.IsVisible ? _email.Text ?? "" : "",
                 Phone = _phoneField.IsVisible ? _phone.Text ?? "" : "",
                 Address = _addressField.IsVisible ? _address.Text ?? "" : "",
+                OtherNames = _otherNamesField.IsVisible ? _otherNames.Text ?? "" : "",
+                IsPerson = _recipientKindField.IsVisible && _recipientKind.SelectedIndex == 1,
                 IsCommon = _commonRow.IsVisible && _common.IsChecked == true,
             });
             Closed?.Invoke(saved);

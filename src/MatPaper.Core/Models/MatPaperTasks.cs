@@ -157,6 +157,9 @@ public sealed record MatPaperImportRule
 
     public MatPaperRef? Correspondent { get; init; }
 
+    /// <summary>For whom every document of the rule is (feature <c>recipients</c>); null: MatPaper recognises it.</summary>
+    public MatPaperRef? Recipient { get; init; }
+
     public MatPaperRef? DocumentType { get; init; }
 
     public MatPaperRef? Project { get; init; }
@@ -240,6 +243,9 @@ public sealed record MatPaperImportGroup
 
     public bool SkipInbox { get; init; }
 
+    /// <summary>For whom the documents of a rule are that names no recipient itself (feature <c>recipients</c>).</summary>
+    public MatPaperRef? Recipient { get; init; }
+
     public MatPaperRef? Project { get; init; }
 
     public List<MatPaperRef> Tags { get; init; } = [];
@@ -265,6 +271,8 @@ public sealed record MatPaperExportSettings
     public List<MatPaperRef> Tags { get; init; } = [];
 
     public MatPaperRef? Correspondent { get; init; }
+
+    public MatPaperRef? Recipient { get; init; }
 
     public MatPaperRef? DocumentType { get; init; }
 
@@ -410,10 +418,13 @@ public sealed record MatPaperImportedDocument(long Id, string Title, DateTimeOff
 
 public sealed record MatPaperImportedDocuments(int Total, List<MatPaperImportedDocument> Items);
 
-/// <summary>The names the forms choose from (with their ids): correspondents, types, projects, tags, storage locations, users, connections, groups.</summary>
+/// <summary>The names the forms choose from (with their ids): correspondents, recipients, types, projects, tags, storage locations, users, connections, groups.</summary>
 public sealed record MatPaperTaskChoices
 {
     public IReadOnlyList<MatPaperRef> Correspondents { get; init; } = [];
+
+    /// <summary>Empty while MatPaper has none, or knows none (an older one).</summary>
+    public IReadOnlyList<MatPaperRef> Recipients { get; init; } = [];
 
     public IReadOnlyList<MatPaperRef> DocumentTypes { get; init; } = [];
 

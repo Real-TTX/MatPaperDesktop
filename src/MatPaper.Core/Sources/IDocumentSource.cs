@@ -97,7 +97,7 @@ internal interface IDocumentSource : IDisposable
     /// <summary>Whether a content is blocked here (a folder library checks it before adding; MatPaper refuses a blocked upload itself).</summary>
     bool IsBlocked(string contentHash);
 
-    /// <summary>The correspondents, types, tags and projects the library lists.</summary>
+    /// <summary>The correspondents, types, tags, projects and recipients the library lists.</summary>
     Task<LibraryCatalog> LoadCatalogAsync(CancellationToken cancellationToken);
 
     /// <summary>Whether the catalog can be changed here (MatPaper keeps its own lists).</summary>
@@ -145,6 +145,15 @@ internal interface IDocumentSource : IDisposable
 
     /// <summary>A project a document names must exist already (MatPaper never makes one through a document).</summary>
     bool ProjectsMustExist => false;
+
+    /// <summary>Documents say for whom they are (a folder library; MatPaper with the feature <c>recipients</c>).</summary>
+    bool HasRecipients => true;
+
+    /// <summary>
+    /// The library sets the values of an inbox document that belong to its recipient itself (MatPaper: tags, project and storage location of the recipient), so
+    /// another recipient is saved at once and the document read again.
+    /// </summary>
+    bool RecipientsHavePresets => false;
 
     /// <summary>Saves the metadata and – taking a document over – files it into <paramref name="storageLocationId"/> (MatPaper's storage locations).</summary>
     Task<DocumentRecord> SaveMetaAsync(DocumentIndex index, DocumentRecord document, DocumentMeta meta, FilingMode filing, long? storageLocationId,

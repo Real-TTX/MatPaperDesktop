@@ -5,6 +5,7 @@ namespace MatPaper.Core.Files;
 /// <code>
 /// .thixpaper/library.json              the library: id, name, created, format version
 /// .thixpaper/catalog.json              correspondents, document types, tags, projects (names, colours, words that point to them)
+/// .thixpaper/recipients.json           for whom documents are: companies and persons (names, address)
 /// .thixpaper/number-ranges.json        the number ranges of the archive numbers (letters, name, digits)
 /// .thixpaper/searches/&lt;id&gt;.json      a saved search (name and filter)
 /// .thixpaper/journal/&lt;device&gt;.jsonl  what each computer changed (one line per change; each computer writes only its own file)
@@ -28,6 +29,8 @@ public static class LibraryLayout
     public static string ManifestFile(string root) => Path.Combine(root, DataFolder, "library.json");
 
     public static string CatalogFile(string root) => Path.Combine(root, DataFolder, "catalog.json");
+
+    public static string RecipientsFile(string root) => Path.Combine(root, DataFolder, "recipients.json");
 
     public static string NumberRangesFile(string root) => Path.Combine(root, DataFolder, "number-ranges.json");
 

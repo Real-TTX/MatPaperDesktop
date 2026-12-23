@@ -395,6 +395,8 @@ public sealed class TaskForm : UserControl
     private readonly ComboBox _afterImport = new() { ItemsSource = new[] { T("In den Unterordner „Importiert“ verschieben", "Move into the subfolder “Importiert”"), T("Löschen", "Delete") }, MinWidth = 320 };
     private readonly TagEditor _tags = new();
     private readonly NameBox _correspondent = new(CatalogKind.Correspondent, T("Korrespondent", "Correspondent"));
+    private readonly RecipientBox _recipient = new(T("Automatisch erkennen", "Recognize automatically"), hasNone: false) { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly MatFormField _recipientField;
     private readonly NameBox _type = new(CatalogKind.DocumentType, T("Dokumenttyp", "Document type"));
     private readonly NameBox _project = new(CatalogKind.Project, T("Projekt", "Project"));
 
@@ -411,6 +413,8 @@ public sealed class TaskForm : UserControl
     private readonly ComboBox _scope = new() { ItemsSource = new[] { T("Alle Dokumente", "All documents"), T("Nur im Eingang", "Only in the inbox"), T("Nur übernommene", "Only confirmed") }, MinWidth = 240 };
     private readonly TextBox _text = new() { Watermark = T("Wörter im Titel, Text oder in den Namen", "Words in the title, text or names") };
     private readonly ComboBox _filterCorrespondent = new() { MinWidth = 240 };
+    private readonly RecipientBox _filterRecipient = new(T("Alle", "All")) { MinWidth = 240 };
+    private readonly MatFormField _filterRecipientField;
     private readonly ComboBox _filterType = new() { MinWidth = 240 };
     private readonly ComboBox _filterTag = new() { MinWidth = 240 };
     private readonly ComboBox _filterProject = new() { MinWidth = 240 };
@@ -483,7 +487,8 @@ public sealed class TaskForm : UserControl
         _importFiling.Children.Add(_fields.Add(nameof(ImportTaskSettings.Tags), T("Tags", "Tags"), _tags, tab: _whatTab));
         _importFiling.Children.Add(FormFields.Pair(_fields.Add(nameof(ImportTaskSettings.Correspondent), T("Korrespondent", "Correspondent"), _correspondent, tab: _whatTab),
             _fields.Add(nameof(ImportTaskSettings.DocumentType), T("Dokumenttyp", "Document type"), _type, tab: _whatTab)));
-        _importFiling.Children.Add(FormFields.Pair(_fields.Add(nameof(ImportTaskSettings.Project), T("Projekt", "Project"), _project, tab: _whatTab), new Panel()));
+        _recipientField = _fields.Add(nameof(ImportTaskSettings.Recipient), T("Empfänger", "Recipient"), _recipient, tab: _whatTab);
+        _importFiling.Children.Add(FormFields.Pair(_fields.Add(nameof(ImportTaskSettings.Project), T("Projekt", "Project"), _project, tab: _whatTab), _recipientField));
 
         // Ziel (export)
         var browseTarget = Browse(T("Ordner für die Kopien wählen", "Choose a folder for the copies"), _target);
@@ -514,6 +519,8 @@ public sealed class TaskForm : UserControl
         _ownSelection.Children.Add(FormFields.Pair(_fields.Add("Scope", T("Umfang", "Scope"), _scope, tab: _whatTab), _fields.Add("Text", T("Suchtext", "Search text"), _text, tab: _whatTab)));
         _ownSelection.Children.Add(FormFields.Pair(_fields.Add("FilterCorrespondent", T("Korrespondent", "Correspondent"), _filterCorrespondent, tab: _whatTab),
             _fields.Add("FilterDocumentType", T("Dokumenttyp", "Document type"), _filterType, tab: _whatTab)));
+        _filterRecipientField = _fields.Add("FilterRecipient", T("Empfänger", "Recipient"), _filterRecipient, tab: _whatTab);
+        _ownSelection.Children.Add(_filterRecipientField);
         _ownSelection.Children.Add(FormFields.Pair(_fields.Add("FilterTag", T("Tag", "Tag"), _filterTag, tab: _whatTab), _fields.Add("FilterProject", T("Projekt", "Project"), _filterProject, tab: _whatTab)));
         _exportSelection.Children.Add(_fields.Add("SelectionKind", T("Welche Dokumente", "Which documents"), _selectionKind, tab: _whatTab));
         _exportSelection.Children.Add(_savedSearchField);
@@ -568,6 +575,10 @@ public sealed class TaskForm : UserControl
     internal TextBox FolderBox => _folder;
 
     internal TextBox PatternBox => _pattern;
+
+    internal RecipientBox RecipientBox => _recipient;
+
+    internal RecipientBox RecipientFilter => _filterRecipient;
 
     internal TextBox TargetBox => _target;
 
@@ -628,6 +639,8 @@ public sealed class TaskForm : UserControl
         _afterImport.SelectedIndex = (int)import.AfterImport;
         _tags.Tags = import.Tags;
         _correspondent.Value = import.Correspondent;
+        _recipient.Fill(import.Recipient);
+        _recipientField.IsVisible = CatalogService.HasRecipients || import.Recipient is not null;
         _type.Value = import.DocumentType;
         _project.Value = import.Project;
 
@@ -643,6 +656,8 @@ public sealed class TaskForm : UserControl
         _scope.SelectedIndex = (int)selection.Scope;
         _text.Text = selection.Text;
         Fill(_filterCorrespondent, CatalogKind.Correspondent, selection.Correspondent);
+        _filterRecipient.Fill(selection.Recipient, selection.WithoutRecipient);
+        _filterRecipientField.IsVisible = CatalogService.HasRecipients || selection.Recipient is not null || selection.WithoutRecipient;
         Fill(_filterType, CatalogKind.DocumentType, selection.DocumentType);
         Fill(_filterTag, CatalogKind.Tag, selection.Tag);
         Fill(_filterProject, CatalogKind.Project, selection.Project);
@@ -824,6 +839,7 @@ public sealed class TaskForm : UserControl
                     AfterImport = (AfterImport)Math.Max(0, _afterImport.SelectedIndex),
                     Tags = _tags.Tags,
                     Correspondent = _correspondent.Value,
+                    Recipient = _recipient.Value,
                     DocumentType = _type.Value,
                     Project = _project.Value,
                 },
@@ -852,6 +868,8 @@ public sealed class TaskForm : UserControl
                         Scope = (ExportScope)Math.Max(0, _scope.SelectedIndex),
                         Text = _text.Text ?? "",
                         Correspondent = Picked(_filterCorrespondent),
+                        Recipient = _filterRecipient.Value,
+                        WithoutRecipient = _filterRecipient.IsNone,
                         DocumentType = Picked(_filterType),
                         Tag = Picked(_filterTag),
                         Project = Picked(_filterProject),
@@ -954,7 +972,7 @@ internal static class TaskTexts
                 parts.Add("Tags " + string.Join(", ", import.Tags));
             }
 
-            parts.AddRange(new[] { import.Correspondent, import.DocumentType, import.Project }.OfType<string>());
+            parts.AddRange(new[] { import.Correspondent, import.Recipient is { } recipient ? F("für {0}", "for {0}", recipient) : null, import.DocumentType, import.Project }.OfType<string>());
         }
         else if (task.Export is { } export)
         {
@@ -1007,6 +1025,15 @@ internal static class TaskTexts
         if (selection.Correspondent is { } correspondent)
         {
             parts.Add(F("von {0}", "from {0}", correspondent));
+        }
+
+        if (selection.WithoutRecipient)
+        {
+            parts.Add(T("ohne Empfänger", "without recipient"));
+        }
+        else if (selection.Recipient is { } recipient)
+        {
+            parts.Add(F("für {0}", "for {0}", recipient));
         }
 
         parts.AddRange(new[] { selection.DocumentType, selection.Project }.OfType<string>());
@@ -1110,7 +1137,7 @@ internal static class TaskTexts
 
         return T("Beispiel: ", "Example: ") + Core.Files.PathTemplate.Build(used, new DocumentMeta
         {
-            Title = T("Stromabrechnung", "Electricity bill"), Correspondent = T("Stadtwerke", "City utilities"), DocumentType = T("Rechnung", "Invoice"), ArchiveSerialNumber = 117,
+            Title = T("Stromabrechnung", "Electricity bill"), Correspondent = T("Stadtwerke", "City utilities"), Recipient = T("Muster GmbH", "Sample Ltd"), DocumentType = T("Rechnung", "Invoice"), ArchiveSerialNumber = 117,
         }, new DateOnly(2026, 3, 14), "scan.pdf");
     }
 

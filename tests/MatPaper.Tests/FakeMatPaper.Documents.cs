@@ -121,6 +121,77 @@ internal sealed partial class FakeMatPaper
         return this;
     }
 
+    /// <summary>What a recipient brings a waiting document (the presets of MatPaper): tags, a project, a storage location – by the name of the recipient.</summary>
+    public Dictionary<string, (string[] Tags, string? Project, long? Location)> Presets { get; } = [];
+
+    private readonly Dictionary<long, (List<string> Tags, bool HasProject)> _brought = [];
+
+    /// <summary>A MatPaper that knows for whom a document is and says by what it recognised a value: two companies and a person, Firma A with presets.</summary>
+    public FakeMatPaper UseRecipients()
+    {
+        Features.Add("recipients");
+        Features.Add("reasons");
+        Names["recipients"] =
+        [
+            new() { ["id"] = 31, ["name"] = "Firma A GmbH", ["kind"] = "company", ["otherNames"] = new JsonArray("Firma A"), ["address"] = "Hafenweg 3\n12345 Lindenau", ["notes"] = null },
+            new() { ["id"] = 32, ["name"] = "Firma B GmbH", ["kind"] = "company", ["otherNames"] = new JsonArray(), ["address"] = null, ["notes"] = null },
+            new() { ["id"] = 33, ["name"] = "Anna Muster", ["kind"] = "person", ["otherNames"] = new JsonArray(), ["address"] = null, ["notes"] = null },
+        ];
+        Presets["Firma A GmbH"] = (["Finanzamt"], "Renovierung", 3);
+        return this;
+    }
+
+    /// <summary>Another recipient: while the document waits in the inbox its presets fill what is empty, and those of the one before go.</summary>
+    private void GiveRecipient(JsonObject document, string? name)
+    {
+        document["recipient"] = name is null ? null : Names["recipients"].Where(each => (string)each["name"]! == name).Select(each => new JsonObject { ["id"] = each["id"]!.DeepClone(), ["name"] = name }).Single();
+        if ((string?)document["review"] != "pending")
+        {
+            return;
+        }
+
+        var id = Id(document["id"]);
+        var tags = document["tags"]!.AsArray();
+        if (_brought.Remove(id, out var before))
+        {
+            foreach (var gone in tags.Where(tag => before.Tags.Contains((string)tag!["name"]!)).ToList())
+            {
+                tags.Remove(gone);
+            }
+
+            if (before.HasProject)
+            {
+                document["project"] = null;
+            }
+
+            document["storageLocation"] = new JsonObject { ["id"] = 1, ["name"] = "NAS Archiv" };
+        }
+
+        if (name is null || !Presets.TryGetValue(name, out var preset))
+        {
+            return;
+        }
+
+        var added = preset.Tags.Where(tag => tags.All(each => (string)each!["name"]! != tag)).ToList();
+        foreach (var tag in added)
+        {
+            tags.Add(Names["tags"].Where(each => (string)each["name"]! == tag).Select(each => new JsonObject { ["id"] = each["id"]!.DeepClone(), ["name"] = tag, ["color"] = each["color"]?.DeepClone() }).Single());
+        }
+
+        var bringsProject = preset.Project is not null && document["project"] is null;
+        if (bringsProject)
+        {
+            document["project"] = new JsonObject { ["id"] = 5, ["name"] = preset.Project };
+        }
+
+        if (preset.Location is { } location)
+        {
+            document["storageLocation"] = new JsonObject { ["id"] = location, ["name"] = (string)StorageLocations.Single(each => Id(each["id"]) == location)["name"]! };
+        }
+
+        _brought[id] = (added, bringsProject);
+    }
+
     /// <summary>A change of a document: a newer <c>modified</c>.</summary>
     public void Touch(JsonObject document) =>
         document["modified"] = DateTime.UtcNow.AddMilliseconds(5).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
@@ -253,7 +324,7 @@ internal sealed partial class FakeMatPaper
             }
         }
 
-        if (segments.Length >= 3 && segments[2] is "correspondents" or "document-types" or "tags" or "projects")
+        if (segments.Length >= 3 && (segments[2] is "correspondents" or "document-types" or "tags" or "projects" || (segments[2] == "recipients" && Features.Contains("recipients"))))
         {
             return await NamesAsync(request, key, segments, cancellationToken);
         }
@@ -362,6 +433,11 @@ internal sealed partial class FakeMatPaper
         var title = Features.Contains("upload-filing") ? Field("title") : null;
         var added = Add(title ?? Path.GetFileNameWithoutExtension(file.FileName), file.FileName, Field("correspondent"), null, tags, "pending", null, bytes, "hochgeladen",
             DateTime.UtcNow);
+        if (Field("recipient") is { } recipient && Features.Contains("recipients"))
+        {
+            GiveRecipient(added, recipient);
+        }
+
         return new HttpResponseMessage(HttpStatusCode.Created)
         {
             Content = new StringContent(new JsonObject { ["documents"] = new JsonArray(new JsonObject { ["name"] = file.FileName, ["status"] = "created", ["id"] = Id(added["id"]) }), ["failed"] = new JsonArray() }.ToJsonString(), Encoding.UTF8, "application/json"),
@@ -656,6 +732,11 @@ internal sealed partial class FakeMatPaper
             return Refuse(HttpStatusCode.BadRequest, "storageLocation", "There is no such storage location.");
         }
 
+        if (change["recipient"] is { } recipient && Features.Contains("recipients") && !Names["recipients"].Any(each => (string)each["name"]! == (string)recipient!))
+        {
+            return Refuse(HttpStatusCode.BadRequest, "recipient", $"There is no recipient \"{(string)recipient!}\".");
+        }
+
         if (Features.Contains("names"))
         {
             if (change["type"] is { } type && !Names["document-types"].Any(each => (string)each["name"]! == (string)type!) && !IsAdmin)
@@ -718,6 +799,11 @@ internal sealed partial class FakeMatPaper
         if (list == "document-types" && !IsAdmin)
         {
             return Refuse(HttpStatusCode.Forbidden, "", "Document types are the administrators'.");
+        }
+
+        if (list == "recipients" && !IsAdmin)
+        {
+            return Refuse(HttpStatusCode.Forbidden, "", "Recipients are the administrators'.");
         }
 
         var body = method == HttpMethod.Delete ? new JsonObject() : JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject();
@@ -829,11 +915,21 @@ internal sealed partial class FakeMatPaper
             "correspondents" => Documents.Count(document => (string?)document["correspondent"]?["name"] == name),
             "document-types" => Documents.Count(document => (string?)document["documentType"]?["name"] == name),
             "projects" => Documents.Count(document => (string?)document["project"]?["name"] == name),
+            "recipients" => Documents.Count(document => (string?)document["recipient"]?["name"] == name),
             _ => Documents.Count(document => document["tags"]!.AsArray().Any(tag => (string?)tag?["name"] == name)),
         };
         if (list == "projects")
         {
             described["canEdit"] = CanEditProject(entry);
+        }
+
+        // what a recipient is recognised by is told only to an administrator
+        if (list == "recipients" && !IsAdmin)
+        {
+            foreach (var field in new[] { "otherNames", "address", "notes" })
+            {
+                described.Remove(field);
+            }
         }
 
         return described;

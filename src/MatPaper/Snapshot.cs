@@ -16,7 +16,7 @@ namespace MatPaper;
 /// "MatPaper --snapshot &lt;folder&gt;": draws the windows of MatPaper into PNG files without a screen (Avalonia headless with Skia, the
 /// real windows, themes and fonts of the machine), in light and dark, at 1x and their natural size – the pictures of docs/images and of
 /// MatLauncher's store, in MatDesktop's look. It works in a temporary data folder (Program sets it) with the sample letters of
-/// <see cref="SampleDocuments"/> (filed documents, three in the inbox, tags, a project, two saved searches) and two more libraries that are not opened
+/// <see cref="SampleDocuments"/> (filed documents, three in the inbox, recipients, tags, a project, two saved searches) and two more libraries that are not opened
 /// (a share of the NAS, MatPaper), with a pinned clock, version 1.0.0 on the release channel and a fixed computer name. No real drive, tray icon,
 /// registry value, network or update check is touched.
 /// </summary>
@@ -49,7 +49,7 @@ internal static class Snapshot
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
         "main-documents", "main-documents-list", "main-inbox", "main-tag", "main-document", "main-document-invoice", "main-document-text", "main-document-inbox",
-        "main-correspondents", "main-correspondent-form", "main-tags", "main-tag-form", "main-searches", "main-search-form", "main-import",
+        "main-correspondents", "main-correspondent-form", "main-recipients", "main-recipient-form", "main-tags", "main-tag-form", "main-searches", "main-search-form", "main-import",
         "main-tasks", "main-task-form", "main-task-history",
         "main-libraries", "main-library-form", "main-library-connection", "main-library-matpaper", "main-library-filing", "main-trash",
         .. SettingsTabs.Select(tab => $"main-settings-{tab}"),
@@ -211,7 +211,7 @@ internal static class Snapshot
         // the setting Language is the one the pictures are drawn in (the row shows it chosen, without "Restart now")
         SettingsService.Update(settings => settings with { Language = MatDesktop.MatLanguage.Setting });
         var folder = Path.Combine(AppPaths.DataDirectory, "Familienablage");
-        SampleDocuments.Create(folder);
+        SampleDocuments.Create(folder, withRecipients: true);
         var library = LibraryService.Save(new LibraryInput { Name = "Familienablage", Kind = LibraryKind.Folder, FolderPath = folder });
         LibraryService.Save(new LibraryInput { Name = "Firma auf der NAS", Kind = LibraryKind.NetworkShare, ShareAddress = @"\\nas\dokumente\Firma", UserName = "anna" });
         LibraryService.Save(new LibraryInput { Name = "MatPaper", Kind = LibraryKind.MatPaper, ServerUrl = "https://paper.example.com", AccountName = "Anna", ApiKey = "mp_snapshot" });
@@ -286,6 +286,12 @@ internal static class Snapshot
         window.ShowCatalogForm(CatalogKind.Correspondent, "Telefonica Nord");
         Settle(window);
         Save(window, folder, $"main-correspondent-form-{theme}.png", report);
+        window.ShowCatalog(CatalogKind.Recipient);
+        Settle(window);
+        Save(window, folder, $"main-recipients-{theme}.png", report);
+        window.ShowCatalogForm(CatalogKind.Recipient, "Muster Design GmbH");
+        Settle(window);
+        Save(window, folder, $"main-recipient-form-{theme}.png", report);
         window.ShowCatalog(CatalogKind.Tag);
         Settle(window);
         Save(window, folder, $"main-tags-{theme}.png", report);

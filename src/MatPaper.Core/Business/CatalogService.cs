@@ -26,8 +26,14 @@ public sealed record CatalogInput
     /// <summary>MatPaper: a correspondent's phone number.</summary>
     public string Phone { get; init; } = "";
 
-    /// <summary>MatPaper: a correspondent's postal address.</summary>
+    /// <summary>A recipient's postal address; MatPaper: a correspondent's too.</summary>
     public string Address { get; init; } = "";
+
+    /// <summary>Recipients: how else they are written, one per line.</summary>
+    public string OtherNames { get; init; } = "";
+
+    /// <summary>Recipients: a person, not a company.</summary>
+    public bool IsPerson { get; init; }
 
     /// <summary>MatPaper: a project of the common area.</summary>
     public bool IsCommon { get; init; }
@@ -37,7 +43,7 @@ public sealed record CatalogInput
 /// The correspondents, document types, tags and projects of the open library: what <c>catalog.json</c> lists plus every name a document uses. A rename or a
 /// delete changes the metadata of every document with that name (and a document filed by the template moves with a new correspondent or type name). In
 /// MatPaper (feature <c>names</c>) the lists are MatPaper's own, with all their fields; a rename keeps the documents there (they point at the entry), document
-/// types are the administrators', a project only its owner's or an administrator's.
+/// types are the administrators', a project only its owner's or an administrator's, recipients are changed there in the browser.
 /// </summary>
 public static partial class CatalogService
 {
@@ -46,6 +52,7 @@ public static partial class CatalogService
         CatalogKind.Correspondent => T("Korrespondent", "Correspondent"),
         CatalogKind.DocumentType => T("Dokumenttyp", "Document type"),
         CatalogKind.Tag => T("Tag", "Tag"),
+        CatalogKind.Recipient => T("Empfänger", "Recipient"),
         _ => T("Projekt", "Project"),
     };
 
@@ -54,6 +61,7 @@ public static partial class CatalogService
         CatalogKind.Correspondent => T("Korrespondenten", "Correspondents"),
         CatalogKind.DocumentType => T("Dokumenttypen", "Document types"),
         CatalogKind.Tag => T("Tags", "Tags"),
+        CatalogKind.Recipient => T("Empfänger", "Recipients"),
         _ => T("Projekte", "Projects"),
     };
 
@@ -71,6 +79,20 @@ public static partial class CatalogService
 
     /// <summary>The names belong to MatPaper: a rename or delete changes no document here (MatPaper keeps them pointing at the entry).</summary>
     public static bool KeepsDocuments => LibraryService.Session?.Source.CatalogKeepsDocuments == true;
+
+    /// <summary>
+    /// Whether the open library sorts documents by recipient: it knows them and has at least one. Else no page shows the field, the filter or the column (as in
+    /// MatPaper).
+    /// </summary>
+    public static bool HasRecipients => LibraryService.Session?.Source.HasRecipients == true && List(CatalogKind.Recipient).Count > 0;
+
+    public static string RecipientsManagedMessage => T("Empfänger verwaltet ein Administrator im Browser auf dem MatPaper-Server.", "An administrator manages recipients in the browser on the MatPaper server.");
+
+    /// <summary>MatPaper's own page of a kind that is changed only there (its recipients); null for every other.</summary>
+    public static string? WebPage(CatalogKind kind) => kind == CatalogKind.Recipient && LibraryService.Session?.Source.HasRecipients == true ? LibraryService.WebPage("Recipients") : null;
+
+    /// <summary>Whether the menu lists a kind: recipients only where there are some or where a person can make the first one here (a folder library).</summary>
+    public static bool IsListed(CatalogKind kind) => kind != CatalogKind.Recipient || HasRecipients || CanEditKind(kind);
 
     /// <summary>Every entry of every kind.</summary>
     public static IReadOnlyList<CatalogEntry> List() =>
@@ -104,6 +126,8 @@ public static partial class CatalogService
                 Email = entry.Email ?? "",
                 Phone = entry.Phone ?? "",
                 Address = entry.Address ?? "",
+                OtherNames = entry.OtherNames,
+                IsPerson = entry.IsPerson,
                 IsCommon = entry.IsCommon,
                 Owner = entry.Owner,
                 CanEdit = entry.CanEdit,
@@ -189,6 +213,8 @@ public static partial class CatalogService
             Phone = Clean(input.Phone),
             Address = Clean(input.Address),
             IsCommon = input.IsCommon,
+            OtherNames = [.. input.OtherNames.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.CurrentCultureIgnoreCase)],
+            IsPerson = input.IsPerson,
         };
 
         if (session.Source.CatalogKeepsDocuments)
@@ -206,8 +232,11 @@ public static partial class CatalogService
 
         var catalog = await session.Source.LoadCatalogAsync(cancellationToken);
         var list = catalog.ListOf(input.Kind);
+        var stored = list.Find(entry => entry.Name.Equals(original ?? name, StringComparison.CurrentCultureIgnoreCase));
         list.RemoveAll(entry => entry.Name.Equals(original ?? name, StringComparison.CurrentCultureIgnoreCase));
-        list.Add(fileEntry with { Email = null, Phone = null, Address = null, IsCommon = false });
+        list.Add(input.Kind == CatalogKind.Recipient
+            ? fileEntry with { Color = null, Match = null, Email = null, Phone = null, IsCommon = false, Further = stored?.Further }
+            : fileEntry with { Email = null, Phone = null, Address = null, IsCommon = false, OtherNames = [], IsPerson = false });
         list.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
         await session.Source.SaveCatalogAsync(catalog, cancellationToken);
         session.SetCatalog(catalog);
@@ -271,6 +300,7 @@ public static partial class CatalogService
             var meta = kind switch
             {
                 CatalogKind.Correspondent => document.Meta with { Correspondent = to },
+                CatalogKind.Recipient => document.Meta with { Recipient = to },
                 CatalogKind.DocumentType => document.Meta with { DocumentType = to },
                 CatalogKind.Project => document.Meta with { Project = to },
                 _ => document.Meta with
@@ -289,6 +319,11 @@ public static partial class CatalogService
         if (!session.Source.CanEditCatalog)
         {
             throw new BusinessException(T("Korrespondenten, Typen, Tags und Projekte einer MatPaper-Bibliothek werden auf dem MatPaper-Server verwaltet.", "Correspondents, types, tags and projects of a MatPaper library are managed on the MatPaper server."));
+        }
+
+        if (kind == CatalogKind.Recipient && !session.Source.CanEditCatalogKind(kind))
+        {
+            throw new BusinessException(RecipientsManagedMessage);
         }
 
         if (!session.Source.CanEditCatalogKind(kind))

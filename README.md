@@ -11,12 +11,16 @@ beside each one in MatPaper's own format (`….pdf.matpaper.json`) – a MatPape
 
 - **Libraries**: a folder, an SMB share of the NAS (with its own sign-in) or a MatPaper server – signed in **in the browser** like MatPhoto in MatPhoto:
   MatPaper shows a code, MatPaper asks "Erlauben?", and the computer appears in MatPaper under Konto → Verbundene Apps. Every computer with the same
-  connection sees the same library – correspondents, types, tags, projects, saved searches, inbox and trash included.
-- **Sidebar** like MatPhoto: Alle Dokumente, Eingang, Zuletzt hinzugefügt, Mit Betrag, then Korrespondenten, Dokumenttypen, Tags (with colours) and
-  Projekte with their names, and the saved searches.
+  connection sees the same library – correspondents, recipients, types, tags, projects, saved searches, inbox and trash included.
+- **Sidebar** like MatPhoto: Alle Dokumente, Eingang, Zuletzt hinzugefügt, Mit Betrag, then Korrespondenten, Empfänger, Dokumenttypen, Tags (with colours)
+  and Projekte with their names, and the saved searches.
 - **Inbox**: new documents (dropped on the window, chosen, from an import task watching a scanner's folder, or saved by a scanner into `Eingang/` on the NAS)
   are read – the text layer of a PDF, scans through the text recognition of Windows or macOS (else Tesseract) – and get **suggestions**: date, correspondent, type,
   amount, invoice number. "Übernehmen" files them by the **template** of the library (`{Correspondent}/{Year}/{DocumentType}/{Date} {Title}{Ext}`).
+- **Empfänger** (recipients): for whom a document is – your companies and persons. Once there is one, every document has the field, the list a filter and a
+  column, tasks and saved searches know it, and the template can file by `{Recipient}`. A new letter is recognised by the name and the street; in a MatPaper
+  library by everything MatPaper knows of them, and choosing another one fills in its tags, project and storage location. The inbox says by what each value
+  was recognised and marks the unsure ones "Bitte prüfen".
 - **Löschen und sperren** (like MatPaper's blocklist): the document goes, and the same content never comes in again – not by adding, an import task or a
   scanner's file in `Eingang/` – until it is released under Papierkorb → Gesperrte Inhalte (`.thixpaper/blocklist.json`, the same on every computer).
 - **Aufgaben** (tasks of this computer, for every library): **import tasks** take the files of a folder (a pattern such as `*.pdf`, subfolders if wanted)
@@ -30,7 +34,7 @@ beside each one in MatPaper's own format (`….pdf.matpaper.json`) – a MatPape
   are only ever written; Google Drive, OneDrive and OAuth mailboxes are connected in the browser). Run now, start over, on/off; MatPaper's own checks show
   at their fields. Somebody who is no administrator gets a note and "In MatPaper öffnen".
 - **In MatPaper öffnen**: a MatPaper library (from the list of libraries and its form) and each of its documents open in MatPaper's web app.
-- **Full-text search** over title, text and names (umlauts folded, the start of a word is enough), filters for correspondent, type, tag and time,
+- **Full-text search** over title, text and names (umlauts folded, the start of a word is enough), filters for correspondent, recipient, type, tag and time,
   sums of the amounts of every list.
 - **Document view**: the pages (PDFium), the metadata in tabs (Allgemein, Rechnung, Text, Datei), previous / next.
 - **MatPaper**: its documents, text, files and thumbnails; title, date, correspondent, type, project, tags, amounts and the inbox are changed through its API

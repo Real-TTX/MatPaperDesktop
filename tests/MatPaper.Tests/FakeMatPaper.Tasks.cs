@@ -352,6 +352,17 @@ internal sealed partial class FakeMatPaper
                 break;
         }
 
+        return WithRecipient(answer, rule);
+    }
+
+    /// <summary>The recipient of a rule, a group or an export, told by a MatPaper that knows them.</summary>
+    private JsonObject WithRecipient(JsonObject answer, JsonObject stored)
+    {
+        if (Features.Contains("recipients"))
+        {
+            answer["recipient"] = (long?)stored["recipientId"] is { } id ? Names["recipients"].Where(each => Id(each["id"]) == id).Select(each => Ref(id, (string)each["name"]!)).SingleOrDefault() : null;
+        }
+
         return answer;
     }
 
@@ -583,7 +594,7 @@ internal sealed partial class FakeMatPaper
     private JsonObject RenderGroup(JsonObject group)
     {
         var id = (long)group["id"]!;
-        return new JsonObject
+        return WithRecipient(new JsonObject
         {
             ["id"] = id,
             ["name"] = (string?)group["name"],
@@ -612,7 +623,7 @@ internal sealed partial class FakeMatPaper
                 ["id"] = (long)rule["id"]!, ["name"] = (string?)rule["name"], ["type"] = (string?)rule["type"], ["enabled"] = (bool?)rule["enabled"] ?? true,
                 ["priority"] = (int?)rule["priority"] ?? 0, ["lastRun"] = LastRun("import", (long)rule["id"]!),
             })]),
-        };
+        }, group);
     }
 
     // ---- exports -----------------------------------------------------------------------------------------------------------------------------
@@ -731,6 +742,7 @@ internal sealed partial class FakeMatPaper
                 ["targetLocation"] = LocationRef((long?)export["targetLocationId"]),
                 ["pathTemplate"] = (string?)export["pathTemplate"],
             };
+            WithRecipient((JsonObject)answer["export"]!, export);
         }
 
         return answer;

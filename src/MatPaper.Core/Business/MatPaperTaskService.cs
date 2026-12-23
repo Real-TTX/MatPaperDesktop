@@ -65,10 +65,14 @@ public static class MatPaperTaskService
         }
     }, cancellationToken);
 
+    /// <summary>MatPaper knows recipients: they are chosen in the forms and sent with a rule, a group and an export.</summary>
+    private static bool HasRecipients => LibraryService.Session?.Source.HasRecipients == true;
+
     /// <summary>The names the forms choose from, all at once.</summary>
     public static Task<MatPaperTaskChoices> GetChoicesAsync(CancellationToken cancellationToken = default) => CallAsync(false, async client =>
     {
         var correspondents = client.GetAsync<List<MatPaperRef>>("correspondents", cancellationToken);
+        var recipients = HasRecipients ? client.GetAsync<List<MatPaperRef>>("recipients", cancellationToken) : Task.FromResult(new List<MatPaperRef>());
         var types = client.GetAsync<List<MatPaperRef>>("document-types", cancellationToken);
         var projects = client.GetAsync<List<MatPaperRef>>("projects", cancellationToken);
         var tags = client.GetAsync<List<MatPaperRef>>("tags", cancellationToken);
@@ -76,11 +80,12 @@ public static class MatPaperTaskService
         var users = client.GetAsync<List<MatPaperRef>>("tasks/users", cancellationToken);
         var connections = client.GetAsync<List<MatPaperConnection>>("tasks/connections", cancellationToken);
         var groups = client.GetAsync<List<MatPaperImportGroup>>("tasks/import-groups", cancellationToken);
-        await Task.WhenAll(correspondents, types, projects, tags, locations, users, connections, groups);
+        await Task.WhenAll(correspondents, recipients, types, projects, tags, locations, users, connections, groups);
         static List<MatPaperRef> Sorted(List<MatPaperRef> names) => [.. names.OrderBy(name => name.Name, StringComparer.CurrentCultureIgnoreCase)];
         return new MatPaperTaskChoices
         {
             Correspondents = Sorted(correspondents.Result),
+            Recipients = Sorted(recipients.Result),
             DocumentTypes = Sorted(types.Result),
             Projects = Sorted(projects.Result),
             Tags = Sorted(tags.Result),
@@ -104,12 +109,12 @@ public static class MatPaperTaskService
     {
         if (rule.Id == 0)
         {
-            return await client.PostAsync<MatPaperImportRule>("tasks/imports", MatPaperTaskClient.RuleBody(rule, withGroup: true), cancellationToken);
+            return await client.PostAsync<MatPaperImportRule>("tasks/imports", MatPaperTaskClient.RuleBody(rule, withGroup: true, HasRecipients), cancellationToken);
         }
 
         var saved = await client.GetAsync<MatPaperImportRule>($"tasks/imports/{rule.Id}", cancellationToken);
         var groupChanged = saved.Group?.Id != rule.Group?.Id;
-        return await client.PatchAsync<MatPaperImportRule>($"tasks/imports/{rule.Id}", MatPaperTaskClient.RuleBody(rule, groupChanged), cancellationToken);
+        return await client.PatchAsync<MatPaperImportRule>($"tasks/imports/{rule.Id}", MatPaperTaskClient.RuleBody(rule, groupChanged, HasRecipients), cancellationToken);
     }, cancellationToken);
 
     public static Task SetImportEnabledAsync(long id, bool enabled, CancellationToken cancellationToken = default) =>
@@ -162,8 +167,8 @@ public static class MatPaperTaskService
         CallAsync(false, client => client.GetAsync<MatPaperImportGroup>($"tasks/import-groups/{id}", cancellationToken), cancellationToken);
 
     public static Task<MatPaperImportGroup> SaveGroupAsync(MatPaperImportGroup group, CancellationToken cancellationToken = default) => CallAsync(true, client => group.Id == 0
-        ? client.PostAsync<MatPaperImportGroup>("tasks/import-groups", MatPaperTaskClient.GroupBody(group), cancellationToken)
-        : client.PatchAsync<MatPaperImportGroup>($"tasks/import-groups/{group.Id}", MatPaperTaskClient.GroupBody(group), cancellationToken), cancellationToken);
+        ? client.PostAsync<MatPaperImportGroup>("tasks/import-groups", MatPaperTaskClient.GroupBody(group, HasRecipients), cancellationToken)
+        : client.PatchAsync<MatPaperImportGroup>($"tasks/import-groups/{group.Id}", MatPaperTaskClient.GroupBody(group, HasRecipients), cancellationToken), cancellationToken);
 
     public static Task SetGroupEnabledAsync(long id, bool enabled, CancellationToken cancellationToken = default) =>
         CallAsync(true, client => client.PatchAsync<JsonObject>($"tasks/import-groups/{id}", new JsonObject { ["enabled"] = enabled }, cancellationToken), cancellationToken);
@@ -192,12 +197,12 @@ public static class MatPaperTaskService
         CallAsync(true, client => client.PostAsync<MatPaperImportGroup>($"tasks/import-groups/{groupId}/rules/{ruleId}/move", new JsonObject { ["direction"] = up ? "up" : "down" }, cancellationToken), cancellationToken);
 
     public static Task<MatPaperTestResult> TestGroupAsync(MatPaperImportGroup group, CancellationToken cancellationToken = default) => CallAsync(false, client =>
-        client.PostAsync<MatPaperTestResult>(group.Id == 0 ? "tasks/import-groups/test" : $"tasks/import-groups/{group.Id}/test", new JsonObject { ["settings"] = MatPaperTaskClient.GroupBody(group) }, cancellationToken),
+        client.PostAsync<MatPaperTestResult>(group.Id == 0 ? "tasks/import-groups/test" : $"tasks/import-groups/{group.Id}/test", new JsonObject { ["settings"] = MatPaperTaskClient.GroupBody(group, HasRecipients) }, cancellationToken),
         cancellationToken);
 
     public static Task<MatPaperBrowseResult> BrowseGroupAsync(MatPaperImportGroup group, string scope, string? path, CancellationToken cancellationToken = default) => CallAsync(false, client =>
         client.PostAsync<MatPaperBrowseResult>(group.Id == 0 ? "tasks/import-groups/browse" : $"tasks/import-groups/{group.Id}/browse",
-            new JsonObject { ["scope"] = scope, ["path"] = path, ["settings"] = MatPaperTaskClient.GroupBody(group) }, cancellationToken), cancellationToken);
+            new JsonObject { ["scope"] = scope, ["path"] = path, ["settings"] = MatPaperTaskClient.GroupBody(group, HasRecipients) }, cancellationToken), cancellationToken);
 
     public static Task<IReadOnlyList<MatPaperTaskRun>> GroupRunsAsync(long id, int limit = 20, CancellationToken cancellationToken = default) =>
         CallAsync<IReadOnlyList<MatPaperTaskRun>>(false, async client => await client.GetAsync<List<MatPaperTaskRun>>($"tasks/import-groups/{id}/runs?limit={limit}", cancellationToken), cancellationToken);
@@ -211,8 +216,8 @@ public static class MatPaperTaskService
         CallAsync(false, client => client.GetAsync<MatPaperExportTask>($"tasks/exports/{id}", cancellationToken), cancellationToken);
 
     public static Task<MatPaperExportTask> SaveExportAsync(MatPaperExportTask task, CancellationToken cancellationToken = default) => CallAsync(true, client => task.Id == 0
-        ? client.PostAsync<MatPaperExportTask>("tasks/exports", MatPaperTaskClient.ExportBody(task), cancellationToken)
-        : client.PatchAsync<MatPaperExportTask>($"tasks/exports/{task.Id}", MatPaperTaskClient.ExportBody(task), cancellationToken), cancellationToken);
+        ? client.PostAsync<MatPaperExportTask>("tasks/exports", MatPaperTaskClient.ExportBody(task, HasRecipients), cancellationToken)
+        : client.PatchAsync<MatPaperExportTask>($"tasks/exports/{task.Id}", MatPaperTaskClient.ExportBody(task, HasRecipients), cancellationToken), cancellationToken);
 
     public static Task SetExportEnabledAsync(long id, bool enabled, CancellationToken cancellationToken = default) =>
         CallAsync(true, client => client.PatchAsync<JsonObject>($"tasks/exports/{id}", new JsonObject { ["enabled"] = enabled }, cancellationToken), cancellationToken);
@@ -291,7 +296,7 @@ public static class MatPaperTaskService
         }
     }
 
-    private static JsonObject Settings(MatPaperImportRule rule) => new() { ["settings"] = MatPaperTaskClient.RuleBody(rule, withGroup: false) };
+    private static JsonObject Settings(MatPaperImportRule rule) => new() { ["settings"] = MatPaperTaskClient.RuleBody(rule, withGroup: false, HasRecipients) };
 
     private static MatPaperTaskClient ClientOf(Library library) => MatPaperTaskClient.Create(library.ServerUrl, LibraryService.SecretOf(library));
 

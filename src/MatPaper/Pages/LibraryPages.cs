@@ -475,7 +475,7 @@ public sealed class LibraryForm : UserControl
 
         var example = Core.Files.PathTemplate.Build(template, new DocumentMeta
         {
-            Title = T("Stromabrechnung", "Electricity bill"), Correspondent = T("Stadtwerke", "City utilities"), DocumentType = T("Rechnung", "Invoice"), ArchiveSerialNumber = 117,
+            Title = T("Stromabrechnung", "Electricity bill"), Correspondent = T("Stadtwerke", "City utilities"), Recipient = T("Muster GmbH", "Sample Ltd"), DocumentType = T("Rechnung", "Invoice"), ArchiveSerialNumber = 117,
         }, new DateOnly(2026, 3, 14), "scan.pdf");
         _templateExample.Text = T("Beispiel: ", "Example: ") + example;
     }

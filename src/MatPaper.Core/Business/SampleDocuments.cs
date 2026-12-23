@@ -9,13 +9,25 @@ namespace MatPaper.Core.Business;
 
 /// <summary>
 /// A sample library of made-up letters (real PDFs with a text layer, written by PdfPig): filed documents with their <c>.matpaper.json</c> in the folders of the
-/// template, a few waiting in the inbox without metadata, a catalog with correspondents, tags and projects and two saved searches. Tests, the self test and
-/// the snapshots use it; nothing in it is real.
+/// template, a few waiting in the inbox without metadata, a catalog with correspondents, tags and projects and two saved searches – on request with recipients:
+/// a person and two companies. Tests, the self test and the snapshots use it; nothing in it is real.
 /// </summary>
 public static class SampleDocuments
 {
     public sealed record Sample(string Correspondent, string Type, string Title, DateOnly Date, string[] Tags, string? Project, decimal? Gross, string Body,
-        bool Filed = true, string? FileName = null);
+        bool Filed = true, string? FileName = null, string Recipient = Private);
+
+    private const string Private = "Max Mustermann";
+    private const string Design = "Muster Design GmbH";
+    private const string Estate = "Muster Immobilien GmbH";
+
+    /// <summary>For whom the letters are (written into a library only on request, <see cref="Create"/>).</summary>
+    public static readonly IReadOnlyList<CatalogFileEntry> Recipients =
+    [
+        new() { Name = Private, IsPerson = true, OtherNames = ["Mustermann, Max"], Address = "Gartenstraße 12\n12345 Lindenau" },
+        new() { Name = Design, OtherNames = ["Muster Design"], Address = "Hafenweg 3\n12347 Lindenau", Notes = "Agentur" },
+        new() { Name = Estate, Address = "Am Markt 7\n12345 Lindenau" },
+    ];
 
     public static readonly IReadOnlyList<Sample> All =
     [
@@ -24,19 +36,19 @@ public static class SampleDocuments
         new("Stadtwerke Lindenau", "Vertrag", "Stromvertrag Oekostrom Plus", new DateOnly(2024, 11, 2), ["Haushalt", "Vertraege"], null, null,
             "Vertragsbestaetigung Oekostrom Plus\nVertragsbeginn 01.01.2025\nLaufzeit 12 Monate, danach monatlich kuendbar."),
         new("Telefonica Nord", "Rechnung", "Mobilfunk Oktober", new DateOnly(2026, 10, 5), ["Haushalt"], null, 29.99m,
-            "Rechnung Mobilfunk Oktober 2026\nRechnungsnummer: TN-2026-104455\nGrundgebuehr Tarif Smart 25,20 EUR\nGesamtbetrag 29,99 EUR"),
+            "Rechnung Mobilfunk Oktober 2026\nRechnungsnummer: TN-2026-104455\nGrundgebuehr Tarif Smart 25,20 EUR\nGesamtbetrag 29,99 EUR", Recipient: Design),
         new("Telefonica Nord", "Rechnung", "Mobilfunk November", new DateOnly(2026, 11, 5), ["Haushalt"], null, 29.99m,
-            "Rechnung Mobilfunk November 2026\nRechnungsnummer: TN-2026-118021\nGesamtbetrag 29,99 EUR"),
+            "Rechnung Mobilfunk November 2026\nRechnungsnummer: TN-2026-118021\nGesamtbetrag 29,99 EUR", Recipient: Design),
         new("Finanzamt Lindenau", "Bescheid", "Einkommensteuerbescheid 2025", new DateOnly(2026, 8, 21), ["Steuer"], null, null,
             "Bescheid fuer 2025 ueber Einkommensteuer\nFestgesetzt werden 4.812,00 EUR.\nErstattung 612,00 EUR"),
         new("Hausrat Union", "Vertrag", "Hausratversicherung", new DateOnly(2023, 5, 1), ["Versicherung", "Vertraege"], null, null,
             "Versicherungsschein Hausrat\nVersicherungssumme 65.000 EUR\nBeitrag jaehrlich 118,40 EUR"),
         new("Malerbetrieb Kunz", "Angebot", "Angebot Wohnzimmer streichen", new DateOnly(2026, 9, 12), ["Renovierung"], "Renovierung 2026", 1860.00m,
-            "Angebot Nr. 2026-77\nWohnzimmer und Flur streichen, Waende und Decken\nGesamtbetrag 1.860,00 EUR"),
+            "Angebot Nr. 2026-77\nWohnzimmer und Flur streichen, Waende und Decken\nGesamtbetrag 1.860,00 EUR", Recipient: Estate),
         new("Malerbetrieb Kunz", "Rechnung", "Rechnung Wohnzimmer", new DateOnly(2026, 10, 30), ["Renovierung", "Steuer"], "Renovierung 2026", 1912.80m,
-            "Rechnung Nr. 2026-0312\nLeistung: Wohnzimmer und Flur gestrichen\nArbeitskosten 1.320,00 EUR\nGesamtbetrag 1.912,80 EUR"),
+            "Rechnung Nr. 2026-0312\nLeistung: Wohnzimmer und Flur gestrichen\nArbeitskosten 1.320,00 EUR\nGesamtbetrag 1.912,80 EUR", Recipient: Estate),
         new("Baumarkt Ostend", "Quittung", "Farbe und Rollen", new DateOnly(2026, 10, 8), ["Renovierung"], "Renovierung 2026", 86.45m,
-            "Kassenbon 4411\nWandfarbe weiss 10 l\nFarbrolle Set\nSumme brutto 86,45 EUR"),
+            "Kassenbon 4411\nWandfarbe weiss 10 l\nFarbrolle Set\nSumme brutto 86,45 EUR", Recipient: Estate),
         new("Sparkasse Lindenau", "Kontoauszug", "Kontoauszug Oktober", new DateOnly(2026, 10, 31), ["Bank"], null, null,
             "Kontoauszug 10/2026\nAlter Kontostand 3.218,11 EUR\nNeuer Kontostand 2.904,77 EUR"),
         new("Dr. Sommer", "Rechnung", "Zahnreinigung", new DateOnly(2026, 6, 18), ["Gesundheit", "Steuer"], null, 95.00m,
@@ -45,17 +57,20 @@ public static class SampleDocuments
             "Mietvertrag ueber die Wohnung Gartenstrasse 12, 2. OG links\nKaltmiete 780,00 EUR, Nebenkosten 210,00 EUR"),
         new("", "", "", new DateOnly(2026, 12, 5), [], null, null,
             "Telefonica Nord\nRechnung Mobilfunk Dezember 2026\nRechnungsdatum 05.12.2026\nRechnungsnummer: TN-2026-130977\nGesamtbetrag 29,99 EUR",
-            Filed: false, FileName: "Scan_20261205_0001.pdf"),
+            Filed: false, FileName: "Scan_20261205_0001.pdf", Recipient: Design),
         new("", "", "", new DateOnly(2026, 11, 11), [], null, null,
             "Malerbetrieb Kunz\nMahnung\nZu unserer Rechnung Nr. 2026-0312 vom 30.10.2026\nOffener Betrag zu zahlen 1.912,80 EUR",
-            Filed: false, FileName: "Scan_20261205_0002.pdf"),
+            Filed: false, FileName: "Scan_20261205_0002.pdf", Recipient: Estate),
         new("", "", "", new DateOnly(2026, 11, 12), [], null, null,
             "Hausrat Union\nBeitragsrechnung 2027\nBeitrag jaehrlich 121,90 EUR\nGesamtbetrag 121,90 EUR\nfaellig am 01.01.2027",
             Filed: false, FileName: "Beitragsrechnung Hausrat 2027.pdf"),
     ];
 
-    /// <summary>Writes the sample library into an empty folder (the folder library "Familienablage").</summary>
-    public static void Create(string root, string generator = "MatPaper")
+    /// <summary>
+    /// Writes the sample library into an empty folder (the folder library "Familienablage"); <paramref name="withRecipients"/>: with its recipients, and every
+    /// filed document says for whom it is.
+    /// </summary>
+    public static void Create(string root, string generator = "MatPaper", bool withRecipients = false)
     {
         Directory.CreateDirectory(root);
         var catalog = new LibraryCatalog();
@@ -73,6 +88,11 @@ public static class SampleDocuments
 
         LibraryFiles.WriteManifest(root, new LibraryManifest { Id = Guid.NewGuid(), Name = "Familienablage", CreateDate = new DateTimeOffset(2026, 11, 1, 9, 0, 0, TimeSpan.FromHours(1)), CreatedBy = generator });
         LibraryFiles.WriteCatalog(root, catalog);
+        if (withRecipients)
+        {
+            LibraryFiles.WriteRecipients(root, Recipients);
+        }
+
         Directory.CreateDirectory(LibraryLayout.ToLocal(root, LibraryLayout.InboxFolder));
 
         var number = 0L;
@@ -94,6 +114,7 @@ public static class SampleDocuments
                 Title = sample.Title,
                 Date = sample.Date,
                 Correspondent = sample.Correspondent,
+                Recipient = withRecipients ? sample.Recipient : null,
                 DocumentType = sample.Type,
                 Project = sample.Project,
                 Tags = sample.Tags,
@@ -201,9 +222,11 @@ public static class SampleDocuments
         page.SetTextAndFillColor(255, 255, 255);
         page.AddText(Ascii(sender), 20, new PdfPoint(50, 805), bold);
         page.ResetColor();
-        page.AddText("Herrn Max Mustermann", 11, new PdfPoint(50, 700), regular);
-        page.AddText("Gartenstrasse 12", 11, new PdfPoint(50, 685), regular);
-        page.AddText("12345 Lindenau", 11, new PdfPoint(50, 670), regular);
+        var recipient = Recipients.First(entry => entry.Name == sample.Recipient);
+        page.AddText(Ascii(recipient.IsPerson ? "Herrn " + recipient.Name : recipient.Name), 11, new PdfPoint(50, 700), regular);
+        var address = recipient.Address!.Split('\n');
+        page.AddText(Ascii(address[0]), 11, new PdfPoint(50, 685), regular);
+        page.AddText(Ascii(address[1]), 11, new PdfPoint(50, 670), regular);
         page.AddText("Lindenau, " + sample.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), 11, new PdfPoint(400, 620), regular);
         var subject = sample.Title.Length > 0 ? sample.Title : sample.Body.Split('\n').Skip(1).FirstOrDefault() ?? "";
         page.AddText(Ascii(subject), 14, new PdfPoint(50, 580), bold);

@@ -26,7 +26,7 @@ public static class DocumentSidecar
     /// <summary>The fields MatPaper writes; every other property of the file is kept.</summary>
     private static readonly string[] OwnFields =
     [
-        "version", "token", "title", "documentDate", "documentType", "correspondent", "project", "tags", "reviewed", "originalFileName", "contentHash",
+        "version", "token", "title", "documentDate", "documentType", "correspondent", "recipient", "project", "tags", "reviewed", "originalFileName", "contentHash",
         "archiveSerialNumber", "archiveNumberPrefix", "invoiceNumber", "isEInvoice", "netAmount", "taxAmount", "grossAmount", "currency", "dueDate", "writtenUtc", "generator",
     ];
 
@@ -72,6 +72,7 @@ public static class DocumentSidecar
             Date = Day(root, "documentDate"),
             DocumentType = Name(root, "documentType"),
             Correspondent = Name(root, "correspondent"),
+            Recipient = Name(root, "recipient"),
             Project = Name(root, "project"),
             Tags = root["tags"] is JsonArray tags
                 ? [.. tags.Select(tag => tag?.GetValueKind() == JsonValueKind.String ? tag.GetValue<string>().Trim() : "").Where(tag => tag.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase)]
@@ -127,6 +128,7 @@ public static class DocumentSidecar
         Put(written, "documentDate", meta.Date?.ToDateTime(TimeOnly.MinValue).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
         Put(written, "documentType", meta.DocumentType);
         Put(written, "correspondent", meta.Correspondent);
+        Put(written, "recipient", meta.Recipient);
         Put(written, "project", meta.Project);
         written["tags"] = new JsonArray([.. meta.Tags.Select(tag => (JsonNode?)JsonValue.Create(tag))]);
         written["reviewed"] = meta.Reviewed;

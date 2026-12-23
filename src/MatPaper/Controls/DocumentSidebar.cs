@@ -41,8 +41,9 @@ public sealed class DocumentSidebar : Border
     /// <summary>The format of dragged documents (their ids, comma separated).</summary>
     public static readonly DataFormat<string> DocumentIdsFormat = DataFormat.CreateStringApplicationFormat("MatPaperDocumentIds");
 
-    private static readonly CatalogKind[] Kinds = [CatalogKind.Correspondent, CatalogKind.DocumentType, CatalogKind.Tag, CatalogKind.Project];
+    private static readonly CatalogKind[] Kinds = [CatalogKind.Correspondent, CatalogKind.Recipient, CatalogKind.DocumentType, CatalogKind.Tag, CatalogKind.Project];
 
+    private readonly Dictionary<CatalogKind, Control> _headers = [];
     private readonly Dictionary<string, MatNavItem> _items = [];
     private readonly StackPanel _main = new() { Spacing = 2 };
     private readonly Dictionary<CatalogKind, StackPanel> _names = [];
@@ -94,6 +95,7 @@ public sealed class DocumentSidebar : Border
             };
             _expandButtons[kind] = expand;
             var header = Header(Item(CatalogPrefix + kind, IconOf(kind), CatalogService.KindPlural(kind)), expand);
+            _headers[kind] = header;
             scrolled.Children.Add(header);
             scrolled.Children.Add(list);
             _openOnly.Add(expand);
@@ -231,6 +233,7 @@ public sealed class DocumentSidebar : Border
         CatalogKind.Correspondent => "users",
         CatalogKind.DocumentType => "file",
         CatalogKind.Tag => "tag",
+        CatalogKind.Recipient => "user-circle",
         _ => "briefcase",
     };
 
@@ -241,7 +244,7 @@ public sealed class DocumentSidebar : Border
         _inboxBadge.IsVisible = count > 0 && !_isFolded;
     }
 
-    /// <summary>Shows the names of the open library.</summary>
+    /// <summary>Shows the names of the open library; a kind that is missing (recipients, where the library has none) is not in the menu.</summary>
     public void ShowCatalog(IReadOnlyDictionary<CatalogKind, IReadOnlyList<CatalogEntry>> entries)
     {
         _entries = new Dictionary<CatalogKind, IReadOnlyList<CatalogEntry>>(entries);
@@ -321,6 +324,7 @@ public sealed class DocumentSidebar : Border
         {
             var list = _names[kind];
             list.Children.Clear();
+            _headers[kind].IsVisible = _entries.ContainsKey(kind);
             var entries = _entries.GetValueOrDefault(kind) ?? [];
             var isOpen = _expanded.Contains(kind);
             var expand = _expandButtons[kind];

@@ -16,7 +16,7 @@ namespace MatPaper.Pages;
 
 /// <summary>
 /// Hinzufügen: a large field to drop files and folders on (or choose them), a line about the import tasks of this computer (a scanner's folder: what lands
-/// there comes into the inbox by itself – set up under Aufgaben) and what the text recognition can do here. Everything added waits in the inbox until it is taken over.
+/// there comes into the inbox by itself – set up under Aufgaben), for whom the files are (once the library has recipients; else it is recognised) and what the text recognition can do here. Everything added waits in the inbox until it is taken over.
 /// </summary>
 public sealed class ImportPage : UserControl
 {
@@ -24,6 +24,8 @@ public sealed class ImportPage : UserControl
     private readonly Border _drop = new() { Padding = new Thickness(24, 40), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2) };
     private readonly Button _choose = Ui.Button("file-new", T("Dateien wählen …", "Choose files …"), "MatButton.Primary");
     private readonly Button _chooseFolder = Ui.Button("folder-open", T("Ordner wählen …", "Choose folder …"));
+    private readonly RecipientBox _recipient = new(T("Automatisch erkennen", "Recognize automatically"), hasNone: false) { MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly MatFormField _recipientField;
     private readonly TextBlock _tasks = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _openTasks = Ui.Button("list-checks", T("Aufgaben öffnen", "Open tasks"));
     private readonly Button _newImportTask = Ui.Button("plus", T("Neue Import-Aufgabe", "New import task"));
@@ -73,6 +75,7 @@ public sealed class ImportPage : UserControl
 
         _openTasks.Click += (_, _) => Ui.MainOf(this)?.ShowTasks();
         _newImportTask.Click += (_, _) => Ui.MainOf(this)?.ShowTaskForm(null, LibraryTaskKind.Import);
+        _recipientField = new MatFormField { Label = T("Empfänger", "Recipient"), Content = _recipient, Margin = new Thickness(0, 4, 0, 0) };
         _tasks.Themed("MatText.Muted");
         _ocr.Themed("MatText.Muted");
 
@@ -87,6 +90,7 @@ public sealed class ImportPage : UserControl
                 Children =
                 {
                     _drop,
+                    _recipientField,
                     FormFields.Section(T("Ordner überwachen", "Watch folders")),
                     _tasks,
                     new ActionBar { Children = { _openTasks, _newImportTask } },
@@ -99,6 +103,10 @@ public sealed class ImportPage : UserControl
         Content = _frame;
         Ui.WhileShown(this, () => { }, () => { }, Refresh);
     }
+
+    internal RecipientBox RecipientBox => _recipient;
+
+    internal MatFormField RecipientField => _recipientField;
 
     public void ShowMessage(string message, InfoSeverity severity) => _frame.Message.Show(message, severity);
 
@@ -133,6 +141,8 @@ public sealed class ImportPage : UserControl
     public void Refresh()
     {
         UpdateActions();
+        _recipient.Fill(null);
+        _recipientField.IsVisible = CatalogService.HasRecipients;
         var imports = TaskService.List().Where(task => task is { Kind: LibraryTaskKind.Import, IsEnabled: true } && task.Schedule.Kind == ScheduleKind.Watch).ToList();
         _tasks.Text = imports.Count == 0
             ? T("Ein Scanner, der in einen Ordner speichert, liefert direkt in den Eingang: Lege dafür eine Import-Aufgabe an. Sie holt neue Dateien von selbst und legt sie danach im Unterordner „Importiert“ ab – oder löscht sie.", "A scanner that saves to a folder delivers straight to the inbox: create an import task for it. It picks up new files by itself and then moves them to the subfolder “Importiert” – or deletes them.")
@@ -142,20 +152,20 @@ public sealed class ImportPage : UserControl
         _frame.ShowTools(LibraryService.Current is not null);
     }
 
-    private async Task AddAsync(IReadOnlyList<string> paths)
+    internal async Task AddAsync(IReadOnlyList<string> paths)
     {
         if (paths.Count == 0)
         {
             return;
         }
 
-        await RunAsync(async () => Describe(await ImportService.AddAsync(paths)));
+        await RunAsync(async () => Describe(await ImportService.AddAsync(paths, recipient: _recipientField.IsVisible ? _recipient.Value : null)));
     }
 
     private async Task RunAsync(Func<Task<string>> work)
     {
         _working.IsVisible = true;
-        _choose.IsEnabled = _chooseFolder.IsEnabled = false;
+        _choose.IsEnabled = _chooseFolder.IsEnabled = _recipient.IsEnabled = false;
         try
         {
             ShowMessage(await work(), InfoSeverity.Success);
@@ -174,7 +184,7 @@ public sealed class ImportPage : UserControl
     private void UpdateActions()
     {
         var canWrite = LibraryService.CanWrite;
-        _choose.IsEnabled = _chooseFolder.IsEnabled = canWrite;
+        _choose.IsEnabled = _chooseFolder.IsEnabled = _recipient.IsEnabled = canWrite;
         _newImportTask.IsEnabled = !AccessPolicy.IsConfigurationLocked;
     }
 }

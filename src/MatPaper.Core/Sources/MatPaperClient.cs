@@ -47,6 +47,12 @@ public sealed record MatPaperAccount(long Id, string Username, string DisplayNam
     /// <summary>Archive numbers count in number ranges: <c>archiveNumberPrefix</c> of a document, a change, a suggestion and the next number.</summary>
     public bool HasNumberRanges => Has("number-ranges");
 
+    /// <summary>For whom a document is: <c>recipient</c> of a document, a change and an upload, and the list <c>/recipients</c>.</summary>
+    public bool HasRecipients => Has("recipients");
+
+    /// <summary><c>reasons</c> of the suggestions: by what each value was recognised.</summary>
+    public bool HasReasons => Has("reasons");
+
     public bool HasArchiveNumbers => ArchiveNumbers?.Enabled != false;
 
     private bool Has(string feature) => Features?.Contains(feature) == true;
@@ -71,7 +77,7 @@ public sealed record MatPaperDeviceToken(string Token, string? AccountName);
 
 public sealed record MatPaperNamed(long Id, string Name, string? Color = null);
 
-/// <summary>A correspondent, tag, document type or project with all its fields (feature <c>names</c>); a field a kind has not stays null.</summary>
+/// <summary>A correspondent, tag, document type, project or recipient with all its fields (feature <c>names</c>); a field a kind has not stays null.</summary>
 public sealed record MatPaperName
 {
     public long Id { get; init; }
@@ -85,6 +91,12 @@ public sealed record MatPaperName
     public int DocumentCount { get; init; }
     public bool IsCommon { get; init; }
     public MatPaperNamed? Owner { get; init; }
+
+    /// <summary>A recipient: <c>company</c> or <c>person</c>.</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>A recipient, for an administrator: how else it is written.</summary>
+    public List<string>? OtherNames { get; init; }
 
     /// <summary>A project: its owner or an administrator may change it; null for the other kinds (anybody's, types: administrators').</summary>
     public bool? CanEdit { get; init; }
@@ -115,6 +127,10 @@ public sealed record MatPaperDocument
     public DateTime Added { get; init; }
     public DateTime Modified { get; init; }
     public MatPaperNamed? Correspondent { get; init; }
+
+    /// <summary>For whom it is (feature <c>recipients</c>; null before).</summary>
+    public MatPaperNamed? Recipient { get; init; }
+
     public MatPaperNamed? DocumentType { get; init; }
     public MatPaperNamed? Project { get; init; }
     public List<MatPaperNamed> Tags { get; init; } = [];
@@ -154,7 +170,27 @@ internal sealed record MatPaperRemoved(List<long> Ids, DateTimeOffset Until);
 
 internal sealed record MatPaperStorageLocation(long Id, string Name, bool IsDefault, string? Kind);
 
-internal sealed record MatPaperSuggestions(List<string>? Correspondents, MatPaperNamed? ExistingCorrespondent, long? ArchiveSerialNumber, string? ArchiveNumberPrefix = null);
+internal sealed record MatPaperSuggestions(List<string>? Correspondents, MatPaperNamed? ExistingCorrespondent, long? ArchiveSerialNumber, string? ArchiveNumberPrefix = null,
+    MatPaperNamed? Recipient = null, List<MatPaperReason>? Reasons = null);
+
+/// <summary>By what one value of a document was recognised (feature <c>reasons</c>); <c>field</c> is <c>recipient</c>, <c>date</c> … or <c>tag:12</c>.</summary>
+internal sealed record MatPaperReason
+{
+    public string Field { get; init; } = "";
+    public string Source { get; init; } = "";
+    public string? Kind { get; init; }
+    public string? Value { get; init; }
+    public bool Unsure { get; init; }
+    public bool Confirmed { get; init; }
+    public int? Count { get; init; }
+    public List<string>? Identifiers { get; init; }
+
+    /// <summary>The most alike confirmed document of a learned value (its title as the name); null when the person may not open it.</summary>
+    public MatPaperNamed? SimilarDocument { get; init; }
+
+    /// <summary>A preset: the recipient it belongs to.</summary>
+    public MatPaperNamed? Recipient { get; init; }
+}
 
 internal sealed record MatPaperBlocked(long Id, string? Name, string? OriginalFileName, string? ContentHash, MatPaperNamed? Owner, DateTimeOffset Created);
 
@@ -170,6 +206,7 @@ internal sealed record MatPaperUploadAnswer(List<MatPaperUploaded> Documents, Li
 internal sealed record MatPaperUpload
 {
     public string? Correspondent { get; init; }
+    public string? Recipient { get; init; }
     public string? DocumentType { get; init; }
     public string? Project { get; init; }
     public IReadOnlyList<string> Tags { get; init; } = [];
@@ -313,7 +350,7 @@ internal sealed class MatPaperClient : IDisposable
         using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"blocklist/{id}"), cancellationToken);
     }
 
-    /// <summary>The names of a list (<c>correspondents</c>, <c>tags</c>, <c>document-types</c>, <c>projects</c>) with all their fields.</summary>
+    /// <summary>The names of a list (<c>correspondents</c>, <c>recipients</c>, <c>tags</c>, <c>document-types</c>, <c>projects</c>) with all their fields.</summary>
     public Task<List<MatPaperName>> GetNameEntriesAsync(string list, CancellationToken cancellationToken) => GetJsonAsync<List<MatPaperName>>(list, cancellationToken);
 
     public Task<MatPaperName> CreateNameAsync(string list, System.Text.Json.Nodes.JsonObject body, CancellationToken cancellationToken) =>
@@ -436,6 +473,7 @@ internal sealed class MatPaperClient : IDisposable
         }
 
         Field("correspondent", upload.Correspondent);
+        Field("recipient", upload.Recipient);
         Field("type", upload.DocumentType);
         Field("project", upload.Project);
         foreach (var tag in upload.Tags)

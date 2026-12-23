@@ -14,12 +14,12 @@ namespace MatPaper.Core.Infrastructure;
 internal sealed class DocumentIndex : IDisposable
 {
     /// <summary>Raised when the shape of the index changes: an older index is dropped and the library read again.</summary>
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
 
     private const string Columns =
         "Id, Path, RemoteId, Size, FileModified, SidecarModified, ContentType, PageCount, ContentHash, AddedDate, Token, Title, DocumentDate, Correspondent, " +
         "DocumentType, Project, Tags, Reviewed, OriginalFileName, ArchiveSerialNumber, InvoiceNumber, NetAmount, TaxAmount, GrossAmount, Currency, DueDate, " +
-        "IsEInvoice, HasText, Views, Remote, ArchiveNumberPrefix";
+        "IsEInvoice, HasText, Views, Remote, ArchiveNumberPrefix, Recipient";
 
     private readonly Lock _gate = new();
     private readonly SqliteConnection _connection;
@@ -211,6 +211,7 @@ internal sealed class DocumentIndex : IDisposable
             {
                 CatalogKind.Correspondent => "SELECT Correspondent, COUNT(*) FROM Document WHERE Correspondent <> '' GROUP BY Correspondent COLLATE NOCASE",
                 CatalogKind.DocumentType => "SELECT DocumentType, COUNT(*) FROM Document WHERE DocumentType <> '' GROUP BY DocumentType COLLATE NOCASE",
+                CatalogKind.Recipient => "SELECT Recipient, COUNT(*) FROM Document WHERE Recipient <> '' GROUP BY Recipient COLLATE NOCASE",
                 CatalogKind.Project => "SELECT Project, COUNT(*) FROM Document WHERE Project <> '' GROUP BY Project COLLATE NOCASE",
                 _ => "SELECT Tag, COUNT(*) FROM DocumentTag GROUP BY Tag COLLATE NOCASE",
             });
@@ -234,6 +235,7 @@ internal sealed class DocumentIndex : IDisposable
             {
                 CatalogKind.Correspondent => $"SELECT {Columns} FROM Document WHERE Correspondent = $name COLLATE NOCASE",
                 CatalogKind.DocumentType => $"SELECT {Columns} FROM Document WHERE DocumentType = $name COLLATE NOCASE",
+                CatalogKind.Recipient => $"SELECT {Columns} FROM Document WHERE Recipient = $name COLLATE NOCASE",
                 CatalogKind.Project => $"SELECT {Columns} FROM Document WHERE Project = $name COLLATE NOCASE",
                 _ => $"SELECT {Columns} FROM Document WHERE Id IN (SELECT DocumentId FROM DocumentTag WHERE Tag = $name COLLATE NOCASE)",
             });
@@ -465,7 +467,7 @@ internal sealed class DocumentIndex : IDisposable
     private void WriteMetaLocked(long id, DocumentMeta meta, long sidecarModified, SqliteTransaction transaction)
     {
         using (var command = Command("""
-            UPDATE Document SET SidecarModified = $sidecar, Token = $token, Title = $title, DocumentDate = $date, Correspondent = $correspondent,
+            UPDATE Document SET SidecarModified = $sidecar, Token = $token, Title = $title, DocumentDate = $date, Correspondent = $correspondent, Recipient = $recipient,
                 DocumentType = $type, Project = $project, Tags = $tags, Reviewed = $reviewed, OriginalFileName = $original, ArchiveSerialNumber = $asn, ArchiveNumberPrefix = $asnPrefix,
                 InvoiceNumber = $invoice, NetAmount = $net, TaxAmount = $tax, GrossAmount = $gross, Currency = $currency, DueDate = $due, IsEInvoice = $einvoice
             WHERE Id = $id
@@ -477,6 +479,7 @@ internal sealed class DocumentIndex : IDisposable
             command.Parameters.AddWithValue("$title", meta.Title);
             command.Parameters.AddWithValue("$date", (object?)meta.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? DBNull.Value);
             command.Parameters.AddWithValue("$correspondent", meta.Correspondent ?? "");
+            command.Parameters.AddWithValue("$recipient", meta.Recipient ?? "");
             command.Parameters.AddWithValue("$type", meta.DocumentType ?? "");
             command.Parameters.AddWithValue("$project", meta.Project ?? "");
             command.Parameters.AddWithValue("$tags", JsonSerializer.Serialize(meta.Tags));
@@ -510,7 +513,7 @@ internal sealed class DocumentIndex : IDisposable
 
         // the full-text row: the names are searched too (a virtual table knows no upsert)
         var title = meta.Title + " " + meta.OriginalFileName + " " + meta.InvoiceNumber + " " + meta.ArchiveSerialNumber;
-        var names = string.Join(" ", new[] { meta.Correspondent, meta.DocumentType, meta.Project }.Concat(meta.Tags).Where(name => !string.IsNullOrEmpty(name)));
+        var names = string.Join(" ", new[] { meta.Correspondent, meta.Recipient, meta.DocumentType, meta.Project }.Concat(meta.Tags).Where(name => !string.IsNullOrEmpty(name)));
         using var update = Command("UPDATE DocumentText SET Title = $title, Names = $names WHERE rowid = $id", transaction);
         update.Parameters.AddWithValue("$id", id);
         update.Parameters.AddWithValue("$title", title);
@@ -594,6 +597,15 @@ internal sealed class DocumentIndex : IDisposable
             parts.Add("d.Correspondent = $correspondent COLLATE NOCASE");
         }
 
+        if (filter.WithoutRecipient)
+        {
+            parts.Add("d.Recipient = ''");
+        }
+        else if (filter.Recipient is not null)
+        {
+            parts.Add("d.Recipient = $recipient COLLATE NOCASE");
+        }
+
         if (filter.DocumentType is not null)
         {
             parts.Add("d.DocumentType = $documentType COLLATE NOCASE");
@@ -641,6 +653,11 @@ internal sealed class DocumentIndex : IDisposable
         if (filter.Correspondent is not null)
         {
             command.Parameters.AddWithValue("$correspondent", filter.Correspondent);
+        }
+
+        if (filter is { Recipient: not null, WithoutRecipient: false })
+        {
+            command.Parameters.AddWithValue("$recipient", filter.Recipient);
         }
 
         if (filter.DocumentType is not null)
@@ -757,6 +774,7 @@ internal sealed class DocumentIndex : IDisposable
             Title = reader.GetString(11),
             Date = Day(reader, 12),
             Correspondent = Name(reader, 13),
+            Recipient = Name(reader, 31),
             DocumentType = Name(reader, 14),
             Project = Name(reader, 15),
             Tags = JsonSerializer.Deserialize<List<string>>(reader.GetString(16)) ?? [],
@@ -800,6 +818,13 @@ internal sealed class DocumentIndex : IDisposable
                 using var migrate = Command("ALTER TABLE Document ADD COLUMN ArchiveNumberPrefix TEXT NOT NULL DEFAULT ''; UPDATE Document SET SidecarModified = 0 WHERE ArchiveSerialNumber IS NOT NULL;");
                 migrate.ExecuteNonQuery();
             }
+
+            if (current is 1 or 2 or 3)
+            {
+                // version 4 knows for whom a document is; MatPaper writes that into its metadata files already, so the next scan (made sure of) reads them all again
+                using var migrate = Command("ALTER TABLE Document ADD COLUMN Recipient TEXT NOT NULL DEFAULT ''; UPDATE Document SET SidecarModified = 0; DELETE FROM IndexState WHERE Key = 'last-scan';");
+                migrate.ExecuteNonQuery();
+            }
             else if (current != 0 && current != SchemaVersion)
             {
                 using var drop = Command("DROP TABLE IF EXISTS DocumentTag; DROP TABLE IF EXISTS DocumentText; DROP TABLE IF EXISTS Document; DROP TABLE IF EXISTS IndexState;");
@@ -825,6 +850,7 @@ internal sealed class DocumentIndex : IDisposable
                 Title TEXT NOT NULL DEFAULT '',
                 DocumentDate TEXT NULL,
                 Correspondent TEXT NOT NULL DEFAULT '',
+                Recipient TEXT NOT NULL DEFAULT '',
                 DocumentType TEXT NOT NULL DEFAULT '',
                 Project TEXT NOT NULL DEFAULT '',
                 Tags TEXT NOT NULL DEFAULT '[]',

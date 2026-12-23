@@ -16,6 +16,9 @@ public sealed record DocumentInput
 
     public string? Correspondent { get; init; }
 
+    /// <summary>For whom the document is; ignored in a library that knows no recipients.</summary>
+    public string? Recipient { get; init; }
+
     public string? DocumentType { get; init; }
 
     public string? Project { get; init; }
@@ -99,6 +102,38 @@ public static class DocumentService
 
     /// <summary>A project must exist already (MatPaper never makes one through a document).</summary>
     public static bool ProjectsMustExist => LibraryService.Session?.Source.ProjectsMustExist == true;
+
+    /// <summary>
+    /// Another recipient of an inbox document is saved at once (<see cref="SetRecipientAsync"/>): the library sets the values that belong to it (MatPaper's presets).
+    /// </summary>
+    public static bool RecipientsHavePresets => LibraryService.Session?.Source.RecipientsHavePresets == true;
+
+    /// <summary>
+    /// Gives a document another recipient (null: none) and nothing else; in MatPaper's inbox the answer has the tags, the project and the storage location of the
+    /// new recipient, and lost those of the one before.
+    /// </summary>
+    public static async Task<DocumentRecord> SetRecipientAsync(long id, string? recipient, CancellationToken cancellationToken = default)
+    {
+        var session = LibraryService.RequireSession();
+        session.EnsureWritable();
+        var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
+        EnsureEditable(document);
+        var meta = document.Meta with { Recipient = string.IsNullOrWhiteSpace(recipient) ? null : recipient.Trim() };
+        CheckLibraryRules(session, document, meta);
+        var saved = await session.OneByOneAsync(async () =>
+        {
+            try
+            {
+                return await session.Source.SaveMetaAsync(session.Index, document, meta, FilingMode.Automatic, cancellationToken);
+            }
+            catch (Platform.StorageException ex)
+            {
+                throw new BusinessException(ex.Message);
+            }
+        }, cancellationToken);
+        LibraryService.RaiseChanged();
+        return saved;
+    }
 
     /// <summary>The recognised text of a document (empty while it is read).</summary>
     public static string GetText(long id) => LibraryService.Session?.Index.GetText(id) ?? "";
@@ -458,9 +493,14 @@ public static class DocumentService
         }
     }
 
-    /// <summary>What MatPaper would refuse: a project that does not exist, a new document type of somebody who is no administrator.</summary>
+    /// <summary>What MatPaper would refuse: a project or recipient that does not exist, a new document type of somebody who is no administrator.</summary>
     private static void CheckLibraryRules(LibrarySession session, DocumentRecord document, DocumentMeta meta)
     {
+        if (meta.Recipient is { } recipient && !recipient.Equals(document.Meta.Recipient, StringComparison.CurrentCultureIgnoreCase))
+        {
+            CheckRecipient(session, recipient);
+        }
+
         if (session.Source.ProjectsMustExist && meta.Project is { } project && !project.Equals(document.Meta.Project, StringComparison.CurrentCultureIgnoreCase) &&
             !session.Catalog.Projects.Any(entry => entry.Name.Equals(project, StringComparison.CurrentCultureIgnoreCase)))
         {
@@ -473,6 +513,20 @@ public static class DocumentService
             !session.Catalog.DocumentTypes.Any(entry => entry.Name.Equals(type, StringComparison.CurrentCultureIgnoreCase)))
         {
             throw new BusinessException(F("Den Dokumenttyp „{0}“ gibt es nicht – neue Typen legt in MatPaper ein Administrator an.", "The document type “{0}” doesn’t exist – in MatPaper, an administrator creates new types.", type), nameof(DocumentInput.DocumentType));
+        }
+    }
+
+    /// <summary>A recipient is chosen from the list of the library, never made on the way: there are few, and a typing error would be one more.</summary>
+    internal static void CheckRecipient(LibrarySession session, string recipient)
+    {
+        if (!session.Source.HasRecipients)
+        {
+            throw new BusinessException(T("Diese Version des MatPaper-Servers kennt keine Empfänger.", "This version of the MatPaper server doesn’t know recipients."), nameof(DocumentInput.Recipient));
+        }
+
+        if (CatalogService.Find(CatalogKind.Recipient, recipient) is null)
+        {
+            throw new BusinessException(F("Den Empfänger „{0}“ gibt es nicht.", "The recipient “{0}” doesn’t exist.", recipient), nameof(DocumentInput.Recipient));
         }
     }
 
@@ -730,6 +784,7 @@ public static class DocumentService
             Title = input.Title.Trim(),
             Date = input.Date,
             Correspondent = Clean(input.Correspondent),
+            Recipient = Clean(input.Recipient),
             DocumentType = Clean(input.DocumentType),
             Project = Clean(input.Project),
             Tags = [.. input.Tags.Select(tag => tag.Trim()).Where(tag => tag.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase)],
@@ -748,7 +803,7 @@ public static class DocumentService
     }
 
     private static bool FilingUnchanged(DocumentMeta before, DocumentMeta after) =>
-        before.Title == after.Title && before.Date == after.Date && before.Correspondent == after.Correspondent && before.DocumentType == after.DocumentType &&
+        before.Title == after.Title && before.Date == after.Date && before.Correspondent == after.Correspondent && before.Recipient == after.Recipient && before.DocumentType == after.DocumentType &&
         before.Project == after.Project && before.Reviewed == after.Reviewed && before.ArchiveSerialNumber == after.ArchiveSerialNumber &&
         before.ArchiveNumberPrefix == after.ArchiveNumberPrefix;
 }

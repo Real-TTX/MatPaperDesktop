@@ -73,8 +73,11 @@ internal sealed class MatPaperTaskClient : IDisposable
 
     // ---- bodies -----------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The body of an import rule (<paramref name="withGroup"/>: <c>groupId</c> is sent – it moves the rule to the end of the group).</summary>
-    public static JsonObject RuleBody(MatPaperImportRule rule, bool withGroup)
+    /// <summary>
+    /// The body of an import rule (<paramref name="withGroup"/>: <c>groupId</c> is sent – it moves the rule to the end of the group; <paramref name="withRecipient"/>:
+    /// MatPaper knows recipients).
+    /// </summary>
+    public static JsonObject RuleBody(MatPaperImportRule rule, bool withGroup, bool withRecipient)
     {
         var body = new JsonObject
         {
@@ -98,6 +101,11 @@ internal sealed class MatPaperTaskClient : IDisposable
         if (withGroup)
         {
             body["groupId"] = Id(rule.Group);
+        }
+
+        if (withRecipient)
+        {
+            body["recipientId"] = Id(rule.Recipient);
         }
 
         switch (rule.Type)
@@ -163,7 +171,18 @@ internal sealed class MatPaperTaskClient : IDisposable
         return body;
     }
 
-    public static JsonObject GroupBody(MatPaperImportGroup group) => new()
+    public static JsonObject GroupBody(MatPaperImportGroup group, bool withRecipient)
+    {
+        var body = GroupBody(group);
+        if (withRecipient)
+        {
+            body["recipientId"] = Id(group.Recipient);
+        }
+
+        return body;
+    }
+
+    private static JsonObject GroupBody(MatPaperImportGroup group) => new()
     {
         ["name"] = group.Name,
         ["enabled"] = group.Enabled,
@@ -179,7 +198,7 @@ internal sealed class MatPaperTaskClient : IDisposable
         ["tagIds"] = Ids(group.Tags),
     };
 
-    public static JsonObject ExportBody(MatPaperExportTask task)
+    public static JsonObject ExportBody(MatPaperExportTask task, bool withRecipient)
     {
         var body = new JsonObject { ["name"] = task.Name, ["type"] = task.Type, ["enabled"] = task.Enabled, ["cron"] = Text(task.Cron) };
         if (task.Type == "backup")
@@ -196,7 +215,7 @@ internal sealed class MatPaperTaskClient : IDisposable
         else
         {
             var export = task.Export ?? new MatPaperExportSettings();
-            body["export"] = new JsonObject
+            var settings = new JsonObject
             {
                 ["tagIds"] = Ids(export.Tags),
                 ["correspondentId"] = Id(export.Correspondent),
@@ -208,6 +227,12 @@ internal sealed class MatPaperTaskClient : IDisposable
                 ["targetLocationId"] = Id(export.TargetLocation),
                 ["pathTemplate"] = Text(export.PathTemplate),
             };
+            if (withRecipient)
+            {
+                settings["recipientId"] = Id(export.Recipient);
+            }
+
+            body["export"] = settings;
         }
 
         return body;

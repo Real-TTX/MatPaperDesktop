@@ -21,7 +21,8 @@ namespace MatPaper.Core.Sources;
 /// <item><c>trash</c>: MatPaper's bin (list, restore – it is never emptied); <c>block</c>: delete and block, the blocklist for an administrator.</item>
 /// <item><c>names</c>: correspondents, tags, document types (administrators) and projects with all their fields; <c>share</c>: public links;
 /// <c>upload-filing</c>: title and <c>createNames</c> of an upload; <c>archiveNumbers</c>: whether documents have archive numbers;
-/// <c>number-ranges</c>: in which number ranges they count (an older MatPaper has the one of <c>archiveNumbers.prefix</c>).</item>
+/// <c>number-ranges</c>: in which number ranges they count (an older MatPaper has the one of <c>archiveNumbers.prefix</c>);
+/// <c>recipients</c>: for whom a document is (the list is the administrators', in the browser); <c>reasons</c>: by what a value was recognised.</item>
 /// </list>
 /// Saved searches of a MatPaper library are kept on this computer.
 /// </summary>
@@ -71,13 +72,18 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
 
     public bool ProjectsMustExist => true;
 
+    public bool HasRecipients => _account?.HasRecipients == true;
+
+    public bool RecipientsHavePresets => HasRecipients && HasLibraryInbox;
+
     public bool HasLibraryInbox => _account?.HasInbox == true;
 
     public bool CanShare => _account is { CanWrite: true, CanShare: true };
 
     public bool HasArchiveNumbers => _account?.HasArchiveNumbers != false;
 
-    public bool CanEditCatalogKind(CatalogKind kind) => CanEditCatalog && (kind != CatalogKind.DocumentType || _account!.IsAdmin);
+    /// <summary>Recipients are made and changed only in the browser: what they are recognised by and their presets are too much for a form here.</summary>
+    public bool CanEditCatalogKind(CatalogKind kind) => CanEditCatalog && kind != CatalogKind.Recipient && (kind != CatalogKind.DocumentType || _account!.IsAdmin);
 
     /// <summary>Whose key it is (tests, the pages).</summary>
     internal MatPaperAccount? Account => _account;
@@ -360,7 +366,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         var numberChanged = before.ArchiveSerialNumber != meta.ArchiveSerialNumber ||
                             (meta.ArchiveSerialNumber is not null && !NumberRange.Of(_ranges, before.ArchiveNumberPrefix).Is(NumberRange.Of(_ranges, meta.ArchiveNumberPrefix).Prefix));
         var filingChanged = before.Title != meta.Title || before.Date != meta.Date || before.Correspondent != meta.Correspondent ||
-                            before.DocumentType != meta.DocumentType || before.Project != meta.Project || before.Reviewed != meta.Reviewed ||
+                            before.Recipient != meta.Recipient || before.DocumentType != meta.DocumentType || before.Project != meta.Project || before.Reviewed != meta.Reviewed ||
                             numberChanged;
         if (filingChanged && !CanChangeFiling)
         {
@@ -392,6 +398,12 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
             if (before.Correspondent != meta.Correspondent)
             {
                 filingFields["correspondent"] = meta.Correspondent;
+            }
+
+            // taking over confirms the recipient only when it is named: MatPaper takes a program that does not name it for one that never showed it
+            if (HasRecipients && (before.Recipient != meta.Recipient || (meta.Reviewed && !before.Reviewed)))
+            {
+                filingFields["recipient"] = meta.Recipient;
             }
 
             if (before.DocumentType != meta.DocumentType)
@@ -493,7 +505,34 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         }
 
         var answer = await Refused(() => Client.GetSuggestionsAsync(RemoteId(document), cancellationToken));
-        return new InboxProposals([.. answer.Correspondents ?? []], answer.ExistingCorrespondent?.Name, answer.ArchiveSerialNumber, answer.ArchiveNumberPrefix);
+        return new InboxProposals([.. answer.Correspondents ?? []], answer.ExistingCorrespondent?.Name, answer.ArchiveSerialNumber, answer.ArchiveNumberPrefix)
+        {
+            Reasons = [.. (answer.Reasons ?? []).Select(ToReason).OfType<FieldReason>()],
+        };
+    }
+
+    /// <summary>A reason as the pages show it; null for a tag this computer does not know (yet).</summary>
+    private FieldReason? ToReason(MatPaperReason reason)
+    {
+        const string TagPrefix = "tag:";
+        var isTag = reason.Field.StartsWith(TagPrefix, StringComparison.Ordinal);
+        var tag = isTag && long.TryParse(reason.Field.AsSpan(TagPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? Volatile.Read(ref _catalog).Tags.Find(entry => entry.RemoteId == id)?.Name
+            : null;
+        return isTag && tag is null ? null : new FieldReason
+        {
+            Field = isTag ? "tag" : reason.Field,
+            TagName = tag,
+            Source = reason.Source,
+            Kind = reason.Kind,
+            Value = Text(reason.Value),
+            IsUnsure = reason.Unsure,
+            IsConfirmed = reason.Confirmed,
+            Count = reason.Count,
+            Identifiers = reason.Identifiers ?? [],
+            SimilarDocument = Text(reason.SimilarDocument?.Name),
+            Recipient = reason.Recipient?.Name,
+        };
     }
 
     public async Task<IReadOnlyList<StorageLocation>> ListStorageLocationsAsync(CancellationToken cancellationToken)
@@ -513,6 +552,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         var upload = new MatPaperUpload
         {
             Correspondent = meta.Correspondent,
+            Recipient = HasRecipients ? meta.Recipient : null,
             DocumentType = meta.DocumentType,
             Project = meta.Project,
             Tags = meta.Tags,
@@ -669,7 +709,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
     public async Task<LibraryCatalog> LoadCatalogAsync(CancellationToken cancellationToken)
     {
         var catalog = new LibraryCatalog();
-        foreach (var kind in Enum.GetValues<CatalogKind>())
+        foreach (var kind in Enum.GetValues<CatalogKind>().Where(kind => kind != CatalogKind.Recipient || HasRecipients))
         {
             catalog.ListOf(kind).AddRange((await Client.GetNameEntriesAsync(ListName(kind), cancellationToken)).Select(name => new CatalogFileEntry
             {
@@ -684,6 +724,8 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
                 IsCommon = name.IsCommon,
                 Owner = name.Owner?.Name,
                 CanEdit = name.CanEdit ?? true,
+                OtherNames = name.OtherNames ?? [],
+                IsPerson = name.Kind == "person",
             }));
         }
 
@@ -788,6 +830,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         CatalogKind.Correspondent => "correspondents",
         CatalogKind.DocumentType => "document-types",
         CatalogKind.Tag => "tags",
+        CatalogKind.Recipient => "recipients",
         _ => "projects",
     };
 
@@ -940,6 +983,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
             Title = item.Title,
             Date = item.Date,
             Correspondent = item.Correspondent?.Name,
+            Recipient = item.Recipient?.Name,
             DocumentType = item.DocumentType?.Name,
             Project = item.Project?.Name,
             Tags = [.. item.Tags.Select(tag => tag.Name)],
@@ -1001,8 +1045,9 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         return index.FindByRemoteId(record.RemoteId) ?? record;
     }
 
+    /// <summary>The recipient counts by itself: an index from before knows none, and MatPaper's change date tells nothing of it (nor of a renamed one).</summary>
     private static bool Same(DocumentRecord existing, DocumentRecord record) =>
-        existing.FileModified == record.FileModified && existing.Path == record.Path && existing.Views == record.Views && existing.Remote == record.Remote;
+        existing.FileModified == record.FileModified && existing.Meta.Recipient == record.Meta.Recipient && existing.Path == record.Path && existing.Views == record.Views && existing.Remote == record.Remote;
 
     private static void Put(DocumentIndex index, DocumentRecord record, DocumentRecord? existing)
     {
@@ -1028,6 +1073,7 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
         ["title"] = "Title",
         ["date"] = "Date",
         ["correspondent"] = "Correspondent",
+        ["recipient"] = "Recipient",
         ["type"] = "DocumentType",
         ["project"] = "Project",
         ["archiveSerialNumber"] = "ArchiveSerialNumber",

@@ -78,7 +78,7 @@ internal static class SelfTest
         await Check("sample library (SQLite, FTS5, metadata files)", async () =>
         {
             var samples = Path.Combine(AppPaths.DataDirectory, "Familienablage");
-            SampleDocuments.Create(samples);
+            SampleDocuments.Create(samples, withRecipients: true);
             var library = LibraryService.Save(new LibraryInput { Name = "Familienablage", Kind = LibraryKind.Folder, FolderPath = samples });
             await LibraryService.OpenAsync(library.Id);
             await LibraryService.ScanAsync();
@@ -86,13 +86,15 @@ internal static class SelfTest
             Ensure(count == SampleDocuments.All.Count, $"the index has {count} documents");
             var strom = DocumentService.Query(new DocumentQuery { Filter = new DocumentFilter { Correspondent = "Stadtwerke Lindenau", DocumentType = "Rechnung" } }).Items.Single();
             Ensure(strom.Meta.GrossAmount == 1424.50m, "the metadata file was not read");
+            Ensure(CatalogService.List(CatalogKind.Recipient).Count == SampleDocuments.Recipients.Count && strom.Meta.Recipient == "Max Mustermann", "the recipients were not read");
             await DocumentService.SaveAsync(new DocumentInput
             {
-                Id = strom.Id, Title = strom.Meta.Title, Date = strom.Meta.Date, Correspondent = strom.Meta.Correspondent, DocumentType = strom.Meta.DocumentType,
+                Id = strom.Id, Title = strom.Meta.Title, Date = strom.Meta.Date, Correspondent = strom.Meta.Correspondent, Recipient = strom.Meta.Recipient, DocumentType = strom.Meta.DocumentType,
                 Tags = [.. strom.Meta.Tags, "Selbsttest"], GrossAmount = strom.Meta.GrossAmount, Reviewed = true,
             });
             var sidecar = DocumentSidecar.Read(DocumentSidecar.PathOf(Path.Combine(samples, strom.Path.Replace('/', Path.DirectorySeparatorChar))));
             Ensure(sidecar?.Meta.Tags.Contains("Selbsttest") == true, "the tag is not in the metadata file");
+            Ensure(sidecar?.Meta.Recipient == "Max Mustermann", "the recipient is not in the metadata file");
             return $"{count} documents";
         });
 
@@ -117,6 +119,7 @@ internal static class SelfTest
             Ensure(found.Count == 1, $"the search found {found.Count} documents");
             var scan = DocumentService.Query(new DocumentQuery { Scope = DocumentScope.Inbox }).Items.First(each => each.FileName == "Scan_20261205_0001.pdf");
             Ensure(scan.Meta.Correspondent == "Telefonica Nord", "no correspondent suggested");
+            Ensure(scan.Meta.Recipient == "Muster Design GmbH", "no recipient suggested");
             return "";
         });
 
@@ -174,9 +177,9 @@ internal static class SelfTest
             {
                 window.ShowCatalog(kind);
                 await Settle();
+                Ensure(window.CatalogPage.Table.ItemCount > 0, $"nothing listed for {kind}");
             }
 
-            Ensure(window.CatalogPage.Table.ItemCount > 0, "no project listed");
             window.ShowCatalogForm(CatalogKind.Tag, "Steuer");
             await Settle();
             window.ShowSearches();

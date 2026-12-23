@@ -80,11 +80,54 @@ public sealed record StorageLocation(long Id, string Name, bool IsDefault, strin
 
 /// <summary>
 /// What the library itself proposes for a document of its inbox (MatPaper's <c>/suggestions</c>): names for a correspondent that does not exist yet, the first
-/// existing correspondent the text names, the archive number on a label of the first page.
+/// existing correspondent the text names, the archive number on a label of the first page, and by what each value of the document was recognised.
 /// </summary>
 public sealed record InboxProposals(IReadOnlyList<string> NewCorrespondents, string? ExistingCorrespondent, long? ArchiveSerialNumber, string? ArchiveNumberPrefix = null)
 {
     public static readonly InboxProposals None = new([], null, null);
+
+    /// <summary>Why the values of the document are what they are (feature <c>reasons</c>; empty before).</summary>
+    public IReadOnlyList<FieldReason> Reasons { get; init; } = [];
+}
+
+/// <summary>
+/// By what MatPaper recognised one value of a document (its <c>reasons</c>). The words are its own, so a reason of a later MatPaper is still understood by its
+/// <see cref="Source"/>; <c>ReasonTexts</c> puts them into a sentence.
+/// </summary>
+public sealed record FieldReason
+{
+    /// <summary><c>recipient, correspondent, type, date, title, amount, number, due, project, location</c> or <c>tag</c> (then <see cref="TagName"/>).</summary>
+    public string Field { get; init; } = "";
+
+    /// <summary>The tag a reason of <c>tag</c> is about.</summary>
+    public string? TagName { get; init; }
+
+    /// <summary><c>user, import, einvoice, marks, text, learned, ai, preset</c>.</summary>
+    public string Source { get; init; } = "";
+
+    /// <summary><c>vat, tax, iban, customer, mail, address, name, buyer, seller, sender, rule, keyword, label, position, file, similar, habit, ai</c>, or null.</summary>
+    public string? Kind { get; init; }
+
+    /// <summary>What was found (a number, a word), when it says something.</summary>
+    public string? Value { get; init; }
+
+    /// <summary>MatPaper is not sure: the person looks at it ("Bitte prüfen").</summary>
+    public bool IsUnsure { get; init; }
+
+    /// <summary>A person confirmed the value.</summary>
+    public bool IsConfirmed { get; init; }
+
+    /// <summary>Learned: from how many confirmed documents.</summary>
+    public int? Count { get; init; }
+
+    /// <summary>Learned: what those documents have in common with this one (<c>iban, vat, tax, web, ref, mail</c>).</summary>
+    public IReadOnlyList<string> Identifiers { get; init; } = [];
+
+    /// <summary>Learned: the title of the most alike document the person may open.</summary>
+    public string? SimilarDocument { get; init; }
+
+    /// <summary>Preset: the recipient it belongs to.</summary>
+    public string? Recipient { get; init; }
 }
 
 /// <summary>A public link of a document: anybody with <see cref="Url"/> sees and downloads it, until <see cref="Expires"/> (null: for good).</summary>

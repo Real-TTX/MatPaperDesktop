@@ -152,7 +152,7 @@ public static class TextService
         }
 
         var suggestion = DocumentAnalyzer.Suggest(text, current.FileName, CatalogService.List(), DateOnly.FromDateTime(AppClock.Now.LocalDateTime));
-        if (suggestion.Date is null && suggestion.Correspondent is null && suggestion.DocumentType is null && suggestion.GrossAmount is null)
+        if (suggestion.Date is null && suggestion.Correspondent is null && suggestion.Recipient is null && suggestion.DocumentType is null && suggestion.GrossAmount is null)
         {
             return;
         }
@@ -164,6 +164,9 @@ public static class TextService
                 : current.Meta.Title,
             Date = suggestion.Date,
             Correspondent = suggestion.Correspondent,
+
+            // a person may have chosen it already, with the scan on the phone or while adding the file
+            Recipient = current.Meta.Recipient ?? suggestion.Recipient,
             DocumentType = suggestion.DocumentType,
             GrossAmount = current.Meta.GrossAmount ?? suggestion.GrossAmount,
             Currency = current.Meta.Currency ?? suggestion.Currency,

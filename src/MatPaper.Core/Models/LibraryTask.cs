@@ -110,6 +110,8 @@ public sealed record ImportTaskSettings
 
     public string? Correspondent { get; init; }
 
+    public string? Recipient { get; init; }
+
     public string? DocumentType { get; init; }
 
     public string? Project { get; init; }
@@ -136,6 +138,11 @@ public sealed record ExportSelection
     public ExportScope Scope { get; init; }
 
     public string? Correspondent { get; init; }
+
+    public string? Recipient { get; init; }
+
+    /// <summary>Only documents that have no recipient (then without <see cref="Recipient"/>).</summary>
+    public bool WithoutRecipient { get; init; }
 
     public string? DocumentType { get; init; }
 

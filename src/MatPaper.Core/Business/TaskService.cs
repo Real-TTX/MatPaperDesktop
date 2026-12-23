@@ -358,6 +358,7 @@ public static class TaskService
                     Pattern = string.Join("; ", ImportService.Patterns(import.Pattern)),
                     Tags = [.. import.Tags.Select(tag => tag.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase)],
                     Correspondent = Clean(import.Correspondent),
+                    Recipient = Clean(import.Recipient),
                     DocumentType = Clean(import.DocumentType),
                     Project = Clean(import.Project),
                 },
@@ -379,6 +380,7 @@ public static class TaskService
                     : selection with
                     {
                         Correspondent = Clean(selection.Correspondent),
+                        Recipient = Clean(selection.Recipient),
                         DocumentType = Clean(selection.DocumentType),
                         Tag = Clean(selection.Tag),
                         Project = Clean(selection.Project),

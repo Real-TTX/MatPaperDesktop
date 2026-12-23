@@ -101,6 +101,15 @@ public sealed class SearchesPage : UserControl
             parts.Add(F("von {0}", "from {0}", correspondent));
         }
 
+        if (filter.WithoutRecipient)
+        {
+            parts.Add(T("ohne Empfänger", "without recipient"));
+        }
+        else if (filter.Recipient is { } recipient)
+        {
+            parts.Add(F("für {0}", "for {0}", recipient));
+        }
+
         if (filter.DocumentType is { } type)
         {
             parts.Add(type);
@@ -143,6 +152,8 @@ public sealed class SearchForm : UserControl
     private readonly ComboBox _scope = new() { ItemsSource = Scopes, MinWidth = 240 };
     private readonly TextBox _text = new() { Watermark = T("Wörter im Titel, Text oder in den Namen", "Words in the title, text or names") };
     private readonly ComboBox _correspondent = new() { MinWidth = 240 };
+    private readonly RecipientBox _recipient = new(Any) { MinWidth = 240 };
+    private readonly MatFormField _recipientField;
     private readonly ComboBox _type = new() { MinWidth = 240 };
     private readonly ComboBox _project = new() { MinWidth = 240 };
     private readonly ComboBox _tag = new() { MinWidth = 240 };
@@ -159,7 +170,9 @@ public sealed class SearchForm : UserControl
         AutomationProperties.SetName(_scope, T("Zeigt", "Shows"));
         AutomationProperties.SetName(_text, T("Suchtext", "Search text"));
         AutomationProperties.SetName(_correspondent, T("Korrespondent", "Correspondent"));
+        AutomationProperties.SetName(_recipient, T("Empfänger", "Recipient"));
         AutomationProperties.SetName(_type, T("Dokumenttyp", "Document type"));
+        _recipientField = _fields.Add("Recipient", T("Empfänger", "Recipient"), _recipient);
         AutomationProperties.SetName(_project, T("Projekt", "Project"));
         AutomationProperties.SetName(_tag, T("Tag", "Tag"));
         var body = new StackPanel
@@ -170,6 +183,7 @@ public sealed class SearchForm : UserControl
                 _fields.Add(nameof(SavedSearch.Name), T("Name", "Name"), _name, T("So heißt die Suche im Menü.", "The name of the search in the menu.")),
                 FormFields.Pair(_fields.Add(nameof(SavedSearch.Scope), T("Zeigt", "Shows"), _scope), _fields.Add("Text", T("Suchtext", "Search text"), _text)),
                 FormFields.Pair(_fields.Add("Correspondent", T("Korrespondent", "Correspondent"), _correspondent), _fields.Add("DocumentType", T("Dokumenttyp", "Document type"), _type)),
+                _recipientField,
                 FormFields.Pair(_fields.Add("Tag", T("Tag", "Tag"), _tag), _fields.Add("Project", T("Projekt", "Project"), _project)),
                 FormFields.Pair(_fields.Add("From", T("Datum ab", "Date from"), _from), _fields.Add("To", T("Datum bis", "Date to"), _to)),
             },
@@ -203,6 +217,8 @@ public sealed class SearchForm : UserControl
 
     internal TextBox NameBox => _name;
 
+    internal RecipientBox RecipientBox => _recipient;
+
     internal Button SaveButton => _save;
 
     /// <summary>The search of <paramref name="id"/>, or a new one (with what the document list filters now: <paramref name="template"/>).</summary>
@@ -218,6 +234,8 @@ public sealed class SearchForm : UserControl
         _scope.SelectedIndex = (int)shown.Scope;
         _text.Text = shown.Filter.Text;
         Fill(_correspondent, CatalogKind.Correspondent, shown.Filter.Correspondent);
+        _recipient.Fill(shown.Filter.Recipient, shown.Filter.WithoutRecipient);
+        _recipientField.IsVisible = CatalogService.HasRecipients || shown.Filter.Recipient is not null || shown.Filter.WithoutRecipient;
         Fill(_type, CatalogKind.DocumentType, shown.Filter.DocumentType);
         Fill(_project, CatalogKind.Project, shown.Filter.Project);
         Fill(_tag, CatalogKind.Tag, shown.Filter.Tags.FirstOrDefault());
@@ -262,6 +280,8 @@ public sealed class SearchForm : UserControl
                 {
                     Text = (_text.Text ?? "").Trim(),
                     Correspondent = Picked(_correspondent),
+                    Recipient = _recipient.Value,
+                    WithoutRecipient = _recipient.IsNone,
                     DocumentType = Picked(_type),
                     Project = Picked(_project),
                     Tags = Picked(_tag) is { } tag ? [tag] : [],
