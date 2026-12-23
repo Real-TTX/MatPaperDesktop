@@ -667,7 +667,7 @@ public sealed class DocumentsPage : UserControl
     }
 
     /// <summary>The columns of the list; the recipient (after the correspondent) has one once the library has recipients, else it is 0 wide.</summary>
-    private static ColumnDefinitions RowColumns(bool withRecipient) => new(withRecipient ? "36,3*,2*,1.5*,*,90,2*,110" : "36,3*,2*,0,*,90,2*,110");
+    private static ColumnDefinitions RowColumns(bool withRecipient) => new(withRecipient ? "36,3*,2*,2.1*,1.1*,90,1.6*,110" : "36,3*,2*,0,*,90,2*,110");
 
     private static Control ListHeader(bool withRecipient)
     {

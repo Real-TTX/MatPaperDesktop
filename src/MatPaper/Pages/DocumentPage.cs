@@ -440,12 +440,16 @@ public sealed class DocumentPage : UserControl
         }
     }
 
-    private void Fill(DocumentRecord document)
+    /// <summary>
+    /// Shows a document; <paramref name="typed"/> are fields that keep what was typed. A name goes into its box once: an AutoCompleteBox takes over its text a
+    /// moment later and drops a second one set before.
+    /// </summary>
+    private void Fill(DocumentRecord document, IReadOnlyDictionary<string, string>? typed = null)
     {
         _filling = true;
         try
         {
-            FillFields(document);
+            FillFields(document, typed ?? new Dictionary<string, string>());
         }
         finally
         {
@@ -455,9 +459,10 @@ public sealed class DocumentPage : UserControl
         ShowPlannedPath();
     }
 
-    private void FillFields(DocumentRecord document)
+    private void FillFields(DocumentRecord document, IReadOnlyDictionary<string, string> typed)
     {
         var meta = document.Meta;
+        var names = new Dictionary<string, string?> { ["correspondent"] = meta.Correspondent, ["type"] = meta.DocumentType, ["project"] = meta.Project };
         _frame.TitleText.Text = document.DisplayTitle;
         _frame.Subtitle = string.Join(" · ", new[]
         {
@@ -469,11 +474,11 @@ public sealed class DocumentPage : UserControl
         }.Where(part => !string.IsNullOrEmpty(part)));
         _title.Text = meta.Title;
         _date.Value = meta.Date;
-        _correspondent.Value = meta.Correspondent;
+        _correspondent.Value = typed.GetValueOrDefault("correspondent", names["correspondent"] ?? "");
         _recipient.Fill(meta.Recipient, none: true);
         _recipientField.IsVisible = CatalogService.HasRecipients || meta.Recipient is not null;
-        _type.Value = meta.DocumentType;
-        _project.Value = meta.Project;
+        _type.Value = typed.GetValueOrDefault("type", names["type"] ?? "");
+        _project.Value = typed.GetValueOrDefault("project", names["project"] ?? "");
         _tags.Tags = meta.Tags;
         _asn.Text = meta.ArchiveSerialNumber?.ToString(CultureInfo.InvariantCulture) ?? "";
         _ranges = NumberRangeService.List();
@@ -530,7 +535,12 @@ public sealed class DocumentPage : UserControl
             _frame.Message.Show(T("Eine E-Rechnung: ihre Beträge sind die des Rechnungsstellers und bleiben, wie sie sind.", "An e-invoice: its amounts are the issuer’s and stay as they are."), InfoSeverity.Info);
         }
 
-        _filled = _values.ToDictionary(value => value.Key, value => value.Value.Get());
+        _filled = _values.ToDictionary(value => value.Key, value => names.TryGetValue(value.Key, out var name) ? name ?? "" : value.Value.Get());
+        foreach (var (field, value) in typed.Where(field => !names.ContainsKey(field.Key)))
+        {
+            _values[field].Set(value);
+        }
+
         ShowReasons([]);
         FillFileFacts(document);
         FillInvoiceFacts(document);
@@ -620,12 +630,7 @@ public sealed class DocumentPage : UserControl
             var removed = document.Meta.Tags.Except(_tags.Tags, StringComparer.CurrentCultureIgnoreCase).ToList();
             _typedLocation = ChosenLocation is { } location && location.Id != (document.Remote?.StorageLocationId ?? _locations[0].Id) ? location.Name : null;
             _document = changed;
-            Fill(changed);
-            foreach (var (field, text) in typed)
-            {
-                _values[field].Set(text);
-            }
-
+            Fill(changed, typed);
             if (added.Count > 0 || removed.Count > 0)
             {
                 _tags.Tags = [.. changed.Meta.Tags.Except(removed, StringComparer.CurrentCultureIgnoreCase).Union(added, StringComparer.CurrentCultureIgnoreCase)];

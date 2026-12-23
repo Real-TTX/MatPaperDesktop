@@ -118,10 +118,15 @@ public sealed class RecipientPageTests : IDisposable
         Assert.Equal("Ohne Empfänger", page.RecipientBox.SelectedItem);
 
         page.TitleBox.Text = "Ein getippter Titel";
+        page.CorrespondentBox.Text = "Ein getippter Name";
         page.TagBox.Add("Privat");
+        await TestData.SettleAsync(); // as a person does it: the page has answered before the next field
         SuggestForTheScan(Reason("tag:3", "preset", null, recipient: "Firma A GmbH"));
         page.RecipientBox.Choose("Firma A GmbH");
         await TestData.UntilAsync(() => page.ProjectBox.Value == "Renovierung" && page.StorageLocationBox.SelectedItem as string == "Google Drive", "the presets of the recipient");
+        await TestData.SettleAsync();
+        Assert.Equal("Renovierung", page.ProjectBox.Value);
+        Assert.Equal("Ein getippter Name", page.CorrespondentBox.Value);
         Assert.Equal("Ein getippter Titel", page.TitleBox.Text);
         Assert.Equal(["Finanzamt", "Privat"], page.TagBox.Tags.Order());
         await TestData.UntilAsync(() => page.ReasonLine("tag").Texts.Count == 1, "the reason of the tag");
@@ -135,6 +140,7 @@ public sealed class RecipientPageTests : IDisposable
         await TestData.UntilAsync(() => (string?)_server.LastChange?["review"] == "reviewed", "taken over");
         Assert.Equal("Firma A GmbH", (string?)_server.LastChange!["recipient"]);
         Assert.Equal("Ein getippter Titel", (string?)_server.LastChange["title"]);
+        Assert.Equal("Ein getippter Name", (string?)_server.LastChange["correspondent"]);
         Assert.Equal(3, (int?)_server.LastChange["storageLocation"]);
         window.Close();
     }
@@ -185,7 +191,7 @@ public sealed class RecipientPageTests : IDisposable
         await TestData.SettleAsync();
         Assert.False(window.CatalogForm.SaveButton.IsEnabled);
         Assert.Equal(1, window.CatalogForm.RecipientKindBox.SelectedIndex);
-        Assert.False(window.CatalogForm.OtherNamesBox.IsEffectivelyVisible); // MatPaper tells them only an administrator
+        Assert.False(Shows(window.CatalogForm, "Weitere Namen")); // MatPaper tells them only an administrator
         Assert.True(Shows(window.CatalogForm, CatalogService.RecipientsManagedMessage));
         window.Close();
     }
@@ -247,6 +253,8 @@ public sealed class RecipientPageTests : IDisposable
         await TestData.SettleAsync();
         Assert.Equal(15, page.List.ItemCount);
 
+        Click(window.Menu.GetVisualDescendants().OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetName(button) == "Empfänger aufklappen"));
+        await TestData.SettleAsync();
         Click(window.Menu.ItemOf(DocumentSidebar.NameKey(CatalogKind.Recipient, "Muster Immobilien GmbH"))!);
         await TestData.SettleAsync();
         Assert.Equal(4, page.List.ItemCount);

@@ -215,7 +215,7 @@ public sealed class LibraryTests : IDisposable
         {
             old.Open();
             using var command = old.CreateCommand();
-            command.CommandText = "ALTER TABLE Document DROP COLUMN ArchiveNumberPrefix; PRAGMA user_version = 2;";
+            command.CommandText = "ALTER TABLE Document DROP COLUMN ArchiveNumberPrefix; ALTER TABLE Document DROP COLUMN Recipient; PRAGMA user_version = 2;";
             command.ExecuteNonQuery();
         }
 
