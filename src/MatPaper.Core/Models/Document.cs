@@ -288,5 +288,8 @@ public sealed record DocumentSuggestion
 
     public string? Currency { get; init; }
 
+    /// <summary>From which words <see cref="GrossAmount"/> was read, when it is worth a second look ("Bitte prüfen"); null for a sure one.</summary>
+    public FieldReason? UnsureAmount { get; init; }
+
     public string? InvoiceNumber { get; init; }
 }

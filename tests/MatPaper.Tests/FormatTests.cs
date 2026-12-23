@@ -125,6 +125,9 @@ public sealed class FormatTests : IDisposable
         Assert.Equal("Beitragsrechnung Hausrat 2027", DocumentAnalyzer.SuggestTitle("Beitragsrechnung Hausrat 2027.pdf", "Rechnung", null));
         Assert.Equal(1234.56m, DocumentAnalyzer.ParseAmount("1.234,56"));
         Assert.Equal(1234.56m, DocumentAnalyzer.ParseAmount("1,234.56"));
+        Assert.Equal(1234m, DocumentAnalyzer.ParseAmount("1.234")); // a thousand, not 1,23
+        Assert.Equal(-35m, DocumentAnalyzer.ParseAmount("-35,00"));
+        Assert.Null(DocumentAnalyzer.ParseAmount("1.23.4"));
     }
 
     [Fact]
@@ -181,7 +184,7 @@ public sealed class FormatTests : IDisposable
             var content = await DocumentReader.ReadAsync(scan, CancellationToken.None);
             Assert.True(content.FromOcr);
             Assert.Contains("Gesamtbetrag", content.Text, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(1424.50m, DocumentAnalyzer.FindAmount(content.Text).Gross);
+            Assert.Equal(1424.50m, DocumentAnalyzer.FindAmount(content.Text)?.Gross);
         }
         finally
         {

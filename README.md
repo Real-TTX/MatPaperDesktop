@@ -16,7 +16,7 @@ beside each one in MatPaper's own format (`….pdf.matpaper.json`) – a MatPape
   and Projekte with their names, and the saved searches.
 - **Inbox**: new documents (dropped on the window, chosen, from an import task watching a scanner's folder, or saved by a scanner into `Eingang/` on the NAS)
   are read – the text layer of a PDF, scans through the text recognition of Windows or macOS (else Tesseract) – and get **suggestions**: date, correspondent, type,
-  amount, invoice number. "Übernehmen" files them by the **template** of the library (`{Correspondent}/{Year}/{DocumentType}/{Date} {Title}{Ext}`).
+  amount (the total; one that is not sure is marked "Bitte prüfen"), invoice number. "Übernehmen" files them by the **template** of the library (`{Correspondent}/{Year}/{DocumentType}/{Date} {Title}{Ext}`).
 - **Empfänger** (recipients): for whom a document is – your companies and persons. Once there is one, every document has the field, the list a filter and a
   column, tasks and saved searches know it, and the template can file by `{Recipient}`. A new letter is recognised by the name and the street; in a MatPaper
   library by everything MatPaper knows of them, and choosing another one fills in its tags, project and storage location. The inbox says by what each value

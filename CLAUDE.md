@@ -27,7 +27,8 @@ thumbnails), **SkiaSharp 2.88** (images, PNG), text recognition: `Windows.Media.
   `net10.0` (`DesktopTargetFramework` in `Directory.Build.props`).
 - `dotnet test MatPaper.slnx`:
   - `tests/MatPaper.Tests` (no UI): the format (`FormatTests`: MatPaper's sidecar read and written with foreign properties kept, the template,
-    the analysis of a letter's text, the FTS query, PdfPig and PDFium on a sample), folder libraries (`LibraryTests`: the sample library, text and
+    the analysis of a letter's text, the FTS query, PdfPig and PDFium on a sample), the total of an invoice (`AmountTests`: the cases of MatPaper's tests of the
+    same name, with its invented `HandwrittenLetters`), folder libraries (`LibraryTests`: the sample library, text and
     suggestions, taking over files by the template and moving along, "am Ort belassen", wrong input at its field, **two computers on one share** via
     `TestData.UseComputer` incl. a scanner's file in `Eingang/`, a renamed correspondent moving files, trash, import with duplicates,
     saved searches and totals, a new library), the import and export tasks (`TaskTests`: wrong input at its field, an import task with pattern,
@@ -97,7 +98,10 @@ src/MatPaper.Core     (no UI) models, business layer (static classes), library f
                        LibraryFiles (manifest, catalog.json, recipients.json with foreign fields kept, number-ranges.json, searches)
   Documents/           PdfRenderer (PDFium P/Invoke, one lock), DocumentReader (pages + text: PdfPig, OCR for pages with almost no text,
                        images, plain text; thumbnails), TextRecognition (Windows.Media.Ocr / Tesseract), DocumentAnalyzer (date, correspondent
-                       by its match words, recipient by its names and its street – null when two fit alike –, type, amount, invoice number, title; MatPaper's default types)
+                       by its match words, recipient by its names and its street – null when two fit alike –, type, amount, invoice number, title; MatPaper's default types),
+                       InvoiceAmountReader (the total: words weighed, net + tax at a real rate, amounts glued to their word; `Unsure` → DocumentSuggestion.UnsureAmount →
+                       "Bitte prüfen" on DocumentPage) with LetterText + PhraseList, PrintedDates and Money – COPIES of MatPaper's (Services/, Services/Recognition/), as
+                       far as the reader needs them: change both repositories together
   Sources/             IDocumentSource (the contract of a library), FolderSource (folder and SMB share: scan, journals + new files of Eingang/,
                        SaveMetaAsync files by the template – FilingMode Automatic/ByTemplate/KeepPlace –, add, trash, catalog, searches),
                        MatPaperClient + MatPaperSource (/api/v1: the sign-in of the device – device/start, device/poll: 428 waits, 200 the key once,

@@ -174,6 +174,48 @@ public sealed class WindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task An_unsure_amount_of_a_scan_is_marked_to_be_checked()
+    {
+        var root = await _data.OpenSamplesAsync();
+        var letter = new SampleDocuments.Sample("Moebel Beispiel", "", "Rechnung 4711", new DateOnly(2026, 12, 1), [], null, null, "Stuhl 40,00\nTisch 90,00\nSumme 40,00");
+        await File.WriteAllBytesAsync(Path.Combine(root, "Eingang", "Scan_20261205_0003.pdf"), SampleDocuments.WritePdf(letter));
+        await LibraryService.ScanAsync();
+        await TextService.WaitForAllAsync(new CancellationTokenSource(TimeSpan.FromMinutes(2)).Token);
+        var window = await TestData.WindowAsync();
+        var page = window.DocumentPage;
+        DocumentRecord Scan(string name) => DocumentService.Query(new DocumentQuery { Scope = DocumentScope.Inbox }).Items.Single(document => document.FileName == name);
+
+        // a sure one has no mark
+        window.ShowDocument(Scan("Scan_20261205_0001.pdf").Id, []);
+        await TestData.SettleAsync();
+        Assert.Equal("29,99", page.GrossBox.Text);
+        Assert.False(page.ReasonLine("amount").IsUnsure);
+
+        var id = Scan("Scan_20261205_0003.pdf").Id;
+        window.ShowDocument(id, [id]);
+        await TestData.SettleAsync();
+        Assert.Equal("40,00", page.GrossBox.Text);
+        Assert.True(page.ReasonLine("amount").IsUnsure);
+        Assert.Equal(["Im Text: Summe 40,00"], page.ReasonLine("amount").Texts);
+        var invoice = page.Tabs.Items.OfType<TabItem>().ElementAt(1);
+        Assert.Equal("Rechnung – Bitte prüfen", Avalonia.Automation.AutomationProperties.GetName(invoice));
+
+        // the right one typed: the mark goes, and the suggestion that differs now says itself that it is unsure
+        page.GrossBox.Text = "130,00";
+        await TestData.SettleAsync();
+        Assert.False(page.ReasonLine("amount").IsUnsure);
+        page.SaveButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await TestData.UntilAsync(() => DocumentService.Find(id)?.Meta.GrossAmount == 130m && page.SuggestionCard.IsVisible, "the amount saved");
+        Assert.Contains(page.SuggestionCard.GetVisualDescendants().OfType<TextBlock>(), block => block.Text?.Contains("Betrag 40,00 EUR (bitte prüfen)", StringComparison.Ordinal) == true);
+        Assert.False(page.ReasonLine("amount").IsUnsure);
+        page.SuggestionCard.GetVisualDescendants().OfType<Button>().First().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await TestData.SettleAsync();
+        Assert.Equal("40,00", page.GrossBox.Text);
+        Assert.True(page.ReasonLine("amount").IsUnsure);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task A_wrong_amount_and_date_are_told_at_their_fields()
     {
         await _data.OpenSamplesAsync();

@@ -7,7 +7,7 @@ namespace MatPaper.Core.Documents;
 /// <summary>
 /// Suggestions for a new document from its text, like MatPaper's analysis: the date (the first plausible date of the text), the correspondent (the words of its
 /// <see cref="CatalogEntry.MatchPattern"/> or its name), the recipient (one of its names or its address), the document type (its words or the usual words of a
-/// German letter), the amount to pay and the invoice number. The person confirms them in the inbox; nothing is a fact before that.
+/// German letter), the total (<see cref="InvoiceAmountReader"/>) and the invoice number. The person confirms them in the inbox; nothing is a fact before that.
 /// </summary>
 public static partial class DocumentAnalyzer
 {
@@ -40,15 +40,16 @@ public static partial class DocumentAnalyzer
         var own = catalog.Where(entry => entry.Kind == CatalogKind.Recipient && entry.Name == recipient).SelectMany(entry => entry.OtherNames.Prepend(entry.Name)).ToList();
         var correspondent = FindCorrespondent(text, catalog.Where(entry => entry.Kind == CatalogKind.Correspondent && !own.Contains(entry.Name, StringComparer.CurrentCultureIgnoreCase)));
         var type = FindType(text, catalog.Where(entry => entry.Kind == CatalogKind.DocumentType));
-        var (gross, currency) = FindAmount(text);
+        var amount = FindAmount(text);
         return new DocumentSuggestion
         {
             Date = FindDate(text, today),
             Correspondent = correspondent,
             Recipient = recipient,
             DocumentType = type,
-            GrossAmount = gross,
-            Currency = currency,
+            GrossAmount = amount?.Gross,
+            Currency = amount is null ? null : amount.Currency ?? "EUR",
+            UnsureAmount = amount is { Unsure: true } ? new FieldReason { Field = "amount", Source = "text", Kind = "label", Value = amount.Text, IsUnsure = true } : null,
             InvoiceNumber = FindInvoiceNumber(text),
             Title = SuggestTitle(fileName, type, correspondent),
         };
@@ -183,34 +184,8 @@ public static partial class DocumentAnalyzer
         return best?.Name;
     }
 
-    /// <summary>The amount to pay: the line with "Gesamtbetrag", "Rechnungsbetrag", "zu zahlen", "Endbetrag", "Total" … (the last such line counts).</summary>
-    public static (decimal? Gross, string? Currency) FindAmount(string text)
-    {
-        decimal? amount = null;
-        string? currency = null;
-        foreach (var line in text.Split('\n'))
-        {
-            if (!TotalWords().IsMatch(line))
-            {
-                continue;
-            }
-
-            var numbers = Amount().Matches(line);
-            if (numbers.Count == 0)
-            {
-                continue;
-            }
-
-            var last = numbers[^1];
-            if (ParseAmount(last.Groups["n"].Value) is { } value)
-            {
-                amount = value;
-                currency = line.Contains('$') ? "USD" : line.Contains("CHF", StringComparison.Ordinal) ? "CHF" : "EUR";
-            }
-        }
-
-        return (amount, currency);
-    }
+    /// <summary>The total of an invoice or a quote, not its net or its tax, by the rules of MatPaper (<see cref="InvoiceAmountReader"/>); null when the text names none.</summary>
+    public static AmountGuess? FindAmount(string text) => InvoiceAmountReader.Read(text);
 
     public static string? FindInvoiceNumber(string text)
     {
@@ -231,24 +206,8 @@ public static partial class DocumentAnalyzer
         return parts.Count > 0 ? string.Join(" ", parts) : name;
     }
 
-    /// <summary>A German or English amount (<c>1.234,56</c>, <c>1,234.56</c>, <c>119,00</c>).</summary>
-    public static decimal? ParseAmount(string text)
-    {
-        var cleaned = text.Replace(" ", "", StringComparison.Ordinal).Replace("'", "", StringComparison.Ordinal);
-        var comma = cleaned.LastIndexOf(',');
-        var dot = cleaned.LastIndexOf('.');
-        string normalized;
-        if (comma > dot)
-        {
-            normalized = cleaned.Replace(".", "", StringComparison.Ordinal).Replace(',', '.');
-        }
-        else
-        {
-            normalized = cleaned.Replace(",", "", StringComparison.Ordinal);
-        }
-
-        return decimal.TryParse(normalized, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : null;
-    }
+    /// <summary>An amount as a person types it, German or English (<c>1.234,56</c>, <c>1,234.56</c>, <c>119,00</c>); <c>1.234</c> is 1234, as in MatPaper.</summary>
+    public static decimal? ParseAmount(string text) => Money.TryParse(text, out var value) ? value : null;
 
     private static DateOnly? TryDate(int year, int month, int day) =>
         month is >= 1 and <= 12 && year is >= 1900 and <= 2200 && day >= 1 && day <= DateTime.DaysInMonth(year, month) ? new DateOnly(year, month, day) : null;
@@ -261,12 +220,6 @@ public static partial class DocumentAnalyzer
 
     [GeneratedRegex(@"(?<!\d)(?<d>\d{1,2})\.?\s+(?<m>[A-Za-zÄÖÜäöü]+)\s+(?<y>\d{4})(?!\d)")]
     private static partial Regex WordDate();
-
-    [GeneratedRegex(@"gesamtbetrag|rechnungsbetrag|zu\s+zahlen|zahlbetrag|endbetrag|gesamtsumme|bruttobetrag|summe\s+brutto|total|amount\s+due|betrag\s+brutto", RegexOptions.IgnoreCase)]
-    private static partial Regex TotalWords();
-
-    [GeneratedRegex(@"(?<n>-?\d{1,3}(?:[.\s']\d{3})*(?:,\d{2})|-?\d{1,3}(?:,\d{3})*(?:\.\d{2})|-?\d+[.,]\d{2})(?!\d)")]
-    private static partial Regex Amount();
 
     [GeneratedRegex(@"(?:Rechnungs[-\s]?(?:nummer|nr\.?)|Rechnung\s+Nr\.?|Invoice\s+(?:No\.?|number))\s*:?\s*(?<n>[A-Za-z0-9][A-Za-z0-9\-/_.]{1,30})", RegexOptions.IgnoreCase)]
     private static partial Regex InvoiceNumber();

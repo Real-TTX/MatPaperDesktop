@@ -1077,7 +1077,17 @@ public sealed class DocumentPage : UserControl
 
         if (suggestion.GrossAmount is { } gross && gross != document.Meta.GrossAmount)
         {
-            parts.Add(F("Betrag {0} {1}", "Amount {0} {1}", gross.ToString("N2", CultureInfo.CurrentCulture), suggestion.Currency));
+            parts.Add(suggestion.UnsureAmount is null
+                ? F("Betrag {0} {1}", "Amount {0} {1}", gross.ToString("N2", CultureInfo.CurrentCulture), suggestion.Currency)
+                : F("Betrag {0} {1} (bitte prüfen)", "Amount {0} {1} (please check)", gross.ToString("N2", CultureInfo.CurrentCulture), suggestion.Currency));
+        }
+
+        if (suggestion.UnsureAmount is { } unsure && !document.Meta.IsEInvoice)
+        {
+            // said while this amount stands in the field: it got there with the text already, or gets there with "Vorschläge übernehmen"
+            var read = Money(suggestion.GrossAmount);
+            _reasons["amount"].Show([(unsure, null, () => _gross.Text == read)]);
+            MarkInvoiceTab();
         }
 
         if (parts.Count == 0)
