@@ -52,11 +52,11 @@ public sealed class FieldReasonLine : StackPanel
         {
             var said = ReasonTexts.Say(reason);
             var text = new TextBlock { Text = about is null ? said : $"{about}: {said}", TextWrapping = TextWrapping.Wrap, FontSize = MatTokens.Type.FsSm }.Themed("MatText.Muted");
-            var line = new DockPanel();
+            var line = new WrapPanel(); // the reason goes below the mark where a narrow field has no room beside it
             if (reason.IsUnsure)
             {
                 var pill = new StatePill(T("Bitte prüfen", "Please check"), "alert", Tone.Warning) { Padding = new Thickness(8, 2, 10, 2), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
-                line.Children.Add(Ui.Docked(pill, Dock.Left));
+                line.Children.Add(pill);
                 text.Margin = new Thickness(0, 2, 0, 0);
             }
 
