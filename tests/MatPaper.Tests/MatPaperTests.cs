@@ -108,6 +108,32 @@ public sealed class MatPaperTests : IDisposable
         Assert.Equal(_server.Contents[100].File, await File.ReadAllBytesAsync(file));
     }
 
+    /// <summary>The document view draws every page in view at the same time: a file that takes a while was fetched once per page, all into one file.</summary>
+    [Fact]
+    public async Task A_file_asked_for_by_many_pages_at_once_is_downloaded_once()
+    {
+        await OpenAsync();
+        await TextService.WaitForAllAsync(CancellationToken.None);
+        var strom = TestData.Document("Stromabrechnung 2025");
+        int Downloads() => _server.Requests.Count(line => line.EndsWith("/documents/100/file", StringComparison.Ordinal));
+        Assert.Equal(0, Downloads());
+
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.FileGate = arrived.Task;
+        using var left = new CancellationTokenSource();
+        var gone = PreviewService.RenderPageAsync(strom, 0, 200, left.Token);
+        var pages = Enumerable.Range(0, 17).Select(_ => PreviewService.RenderPageAsync(strom, 0, 200)).ToList();
+        await Task.Delay(300);
+
+        // one that is no longer shown takes nothing from the others
+        await left.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => gone);
+        arrived.SetResult();
+
+        Assert.All(await Task.WhenAll(pages).WaitAsync(TimeSpan.FromSeconds(30)), page => Assert.Equal(200, page!.Width));
+        Assert.Equal(1, Downloads());
+    }
+
     [Fact]
     public async Task An_older_matpaper_keeps_the_filing_and_deleting_for_itself()
     {

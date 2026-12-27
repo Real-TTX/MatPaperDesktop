@@ -51,6 +51,9 @@ internal sealed partial class FakeMatPaper : HttpMessageHandler
 
     public bool IsDown { get; set; }
 
+    /// <summary>Holds the answer of a file until it ends (a large file on its way); null: at once.</summary>
+    public Task? FileGate { get; set; }
+
     /// <summary>The tags MatPaper has (a PATCH adds an unknown one only with <c>createNames</c>).</summary>
     public HashSet<string> KnownTags { get; } = ["Finanzamt", "Privat", "Steuer", "Haushalt"];
 
@@ -210,6 +213,11 @@ internal sealed partial class FakeMatPaper : HttpMessageHandler
 
             if (rest == "file")
             {
+                if (FileGate is { } gate)
+                {
+                    await gate.WaitAsync(cancellationToken);
+                }
+
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Contents[id].File) };
             }
 

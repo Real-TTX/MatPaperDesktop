@@ -42,6 +42,9 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
     private LibraryCatalog _catalog = new();
     private IReadOnlyList<NumberRange> _ranges = NumberRange.Standard;
 
+    /// <summary>The downloads on their way, by the file they make (also the lock around them).</summary>
+    private readonly Dictionary<string, Task> _downloads = new(StringComparer.Ordinal);
+
     public Library Library { get; } = library;
 
     public string? Root => null;
@@ -317,19 +320,51 @@ internal sealed class MatPaperSource(Library library, string? apiKey) : IDocumen
     public async Task<string> GetLocalFileAsync(DocumentRecord document, CancellationToken cancellationToken)
     {
         var folder = Path.Combine(CacheDirectory, "files");
-        Directory.CreateDirectory(folder);
         var local = Path.Combine(folder, $"{document.RemoteId}-{document.FileModified}{Path.GetExtension(document.FileName)}");
-        if (!File.Exists(local))
+        Task download;
+        lock (_downloads)
         {
+            // asked under the lock: a download that has just ended is no longer in the list, but its file is there
+            if (File.Exists(local))
+            {
+                return local;
+            }
+
+            if (!_downloads.TryGetValue(local, out download!))
+            {
+                download = Task.Run(() => DownloadAsync(document, folder, local), CancellationToken.None);
+                _downloads.Add(local, download);
+            }
+        }
+
+        // who stops waiting leaves the download to the others
+        await download.WaitAsync(cancellationToken);
+        return local;
+    }
+
+    /// <summary>
+    /// Brings the file of a document into the cache, once for everybody who asks meanwhile: the document view draws all pages in view at the same time, and
+    /// each of them needs the file.
+    /// </summary>
+    private async Task DownloadAsync(DocumentRecord document, string folder, string local)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
             foreach (var older in Directory.EnumerateFiles(folder, document.RemoteId + "-*"))
             {
                 TryDelete(older);
             }
 
-            await Client.DownloadFileAsync(RemoteId(document), local, cancellationToken);
+            await Client.DownloadFileAsync(RemoteId(document), local, CancellationToken.None);
         }
-
-        return local;
+        finally
+        {
+            lock (_downloads)
+            {
+                _downloads.Remove(local);
+            }
+        }
     }
 
     public async Task<string?> GetLibraryTextAsync(DocumentRecord document, CancellationToken cancellationToken) =>
