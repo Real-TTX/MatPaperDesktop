@@ -183,12 +183,39 @@ public static class DocumentMailService
         var document = session.Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
         var (to, cc) = Check(mail, needsRecipient: false);
         var content = await File.ReadAllBytesAsync(await DocumentService.GetLocalFileAsync(id, cancellationToken), cancellationToken);
-        var directory = folder ?? Path.Combine(Path.GetTempPath(), "MatPaper-Mail");
+        var directory = folder ?? LinuxFiles.TemporaryFolder("MatPaper-Mail");
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, Path.ChangeExtension(FileNameOf(document), ".eml"));
         await File.WriteAllTextAsync(path, Eml(to, cc, mail.Subject.Trim(), mail.Text, FileNameOf(document), ContentTypeOf(document), content),
             new UTF8Encoding(false), cancellationToken);
         return path;
+    }
+
+    /// <summary>
+    /// Opens the mail that <see cref="WriteForMailProgramAsync"/> wrote. Windows and macOS have a program for the file (<paramref name="open"/>); on Linux the mail programs differ in what they
+    /// take, and some need the document as a file beside it.
+    /// </summary>
+    public static async Task OpenInMailProgramAsync(string file, long id, DocumentMail mail, Action<string> open)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            open(file);
+            return;
+        }
+
+        var document = LibraryService.RequireSession().Index.Find(id) ?? throw new BusinessException(T("Dieses Dokument gibt es nicht mehr.", "This document no longer exists."));
+        var (to, cc) = Check(mail, needsRecipient: false);
+        var attachment = Path.Combine(Path.GetDirectoryName(file)!, FileNameOf(document));
+        await using (var source = File.OpenRead(await DocumentService.GetLocalFileAsync(id)))
+        await using (var target = File.Create(attachment))
+        {
+            await source.CopyToAsync(target);
+        }
+
+        if (!await Task.Run(() => LinuxFiles.OpenMail(file, attachment, to, cc, mail.Subject.Trim(), mail.Text)))
+        {
+            throw new BusinessException(T("Auf diesem Computer ist kein Mailprogramm eingerichtet. Nimm „Im Ordner zeigen“ und hänge die Datei an deine Mail.", "No mail program is set up on this computer. Use “Show in folder” and attach the file to your mail."));
+        }
     }
 
     /// <summary>One plain address (no name, no line break), or false.</summary>

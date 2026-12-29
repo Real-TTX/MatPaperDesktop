@@ -82,7 +82,7 @@ thumbnails), **SkiaSharp 2.88** (images, PNG), text recognition: `Windows.Media.
 - **Linux** (x86-64): `scripts/package-linux.sh` builds `MatPaper-linux-x64.tar.gz` with its `install.sh` (no root,
   `~/.local/opt/MatPaper`; the app's own values in `scripts/linux-app.conf`), `scripts/smoke-linux.sh` installs and starts it on an
   empty desktop in the CI job `linux`. A share of the network is one the file manager has mounted (`LinuxShares`). The three scripts
-  and `LinuxApp.cs`, `LinuxShares.cs` are COPIES from MatLauncher (`tools/linux`; package, places and limits: its docs/LINUX.md): never
+  and `LinuxApp.cs`, `LinuxShares.cs`, `LinuxFiles.cs` (temporary files belong to one user; files and mails handed to other programs: one from the Snap Store sees neither /tmp nor a hidden folder) are COPIES from MatLauncher (`tools/linux`; package, places and limits: its docs/LINUX.md): never
   edit them here, change them there and run `node tools/linux/copy.mjs ../MatPaperDesktop`.
 
 ## Map
@@ -156,7 +156,8 @@ src/MatPaper.Core     (no UI) models, business layer (static classes), library f
                        AccessPolicy (LockConfiguration, DisableCloud, DisableUpdates, DisableDelete, DisableMatPaper), CloudSyncService +
                        CloudSyncItems, DocumentMailService (MatDesign docs/CLOUD.md 3: DraftOf, WayAsync – MatPaper for a MatPaper library that sends
                        mail (its tax advisor as the proposal), else MatCloud when signed in and the cloud can send, else the mail program –, SendAsync(id, mail, way),
-                       WriteForMailProgramAsync = an .eml with X-Unsent), CloudBackupService (a folder or NAS library without .thixpaper/cache as one ZIP to
+                       WriteForMailProgramAsync = an .eml with X-Unsent, OpenInMailProgramAsync opens it – on Linux LinuxFiles.OpenMail: Thunderbird takes the .eml, the others are told its parts and
+                       the file –), CloudBackupService (a folder or NAS library without .thixpaper/cache as one ZIP to
                        MatCloud, by hand or daily – BackupToCloudDaily, CloudBackupTimes, run in the watch loop, a failure tried again after an hour –, at most
                        2 GB, keep 10 per computer; RestoreAsync only into an empty folder, SHA-256 and paths checked, added as a new folder library), UpdateService, AutostartService, InstallService, InstallerOptions, MacAppBundle, Database
 src/MatPaper          the app (Avalonia): App (start, single instance, setup, tray, the task scheduler), MainWindow (title bar with the library chooser,

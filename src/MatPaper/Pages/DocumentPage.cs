@@ -1363,8 +1363,10 @@ public sealed class DocumentPage : UserControl
 
         IReadOnlyList<string>? sentTo = null;
         string? file = null;
-        var done = await MailDialog.ShowAsync(Ui.WindowOf(this), document, DocumentMailService.DraftOf(document, way.DefaultTo), way, async mail =>
+        var written = DocumentMailService.DraftOf(document, way.DefaultTo);
+        var done = await MailDialog.ShowAsync(Ui.WindowOf(this), document, written, way, async mail =>
         {
+            written = mail;
             if (way.Way == MailWay.MailProgram)
             {
                 file = await DocumentMailService.WriteForMailProgramAsync(document.Id, mail);
@@ -1385,8 +1387,15 @@ public sealed class DocumentPage : UserControl
         }
         else if (file is not null)
         {
-            Ui.OpenExternal(file);
-            _frame.Message.Show(T("Die Mail ist in deinem Mailprogramm geöffnet.", "The mail is open in your mail program."), InfoSeverity.Info);
+            try
+            {
+                await DocumentMailService.OpenInMailProgramAsync(file, document.Id, written, Ui.OpenExternal);
+                _frame.Message.Show(T("Die Mail ist in deinem Mailprogramm geöffnet.", "The mail is open in your mail program."), InfoSeverity.Info);
+            }
+            catch (BusinessException exception)
+            {
+                _frame.Message.Show(exception.Message, InfoSeverity.Error);
+            }
         }
     }
 
