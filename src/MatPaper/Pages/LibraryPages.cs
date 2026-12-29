@@ -274,7 +274,7 @@ public sealed class LibraryForm : UserControl
         _sharePart.Children.Add(_fields.Add(nameof(LibraryInput.ShareAddress), T("Freigabe", "Share"), _share,
             T("Die Freigabe auf der NAS. Jeder Computer mit derselben Freigabe sieht dieselbe Bibliothek; die Angaben stehen lesbar in .matpaper.json neben den Dokumenten.", "The share on the NAS. Every computer with the same share sees the same library; the details are readable in .matpaper.json next to the documents."), _connectionTab));
         _sharePart.Children.Add(FormFields.Pair(
-            _fields.Add(nameof(LibraryInput.UserName), T("Benutzername", "User name"), _userName, T("Leer: die Anmeldung von Windows bzw. macOS.", "Empty: the Windows or macOS sign-in."), _connectionTab),
+            _fields.Add(nameof(LibraryInput.UserName), T("Benutzername", "User name"), _userName, T("Leer: die Anmeldung an diesem Computer.", "Empty: the sign-in of this computer."), _connectionTab),
             _fields.Add(nameof(LibraryInput.Password), T("Passwort", "Password"), _password, T("Bleibt auf diesem Computer (verschlüsselt), nie in der Cloud.", "Stays on this computer (encrypted), never in the cloud."), _connectionTab)));
 
         var codeHint = new TextBlock { Text = T("Bestätige diesen Code im Browser. Die App verbindet sich, sobald du dort „Erlauben“ gewählt hast.", "Confirm this code in the browser. The app connects as soon as you have chosen “Allow” there."), TextWrapping = TextWrapping.Wrap }

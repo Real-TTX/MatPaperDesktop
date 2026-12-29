@@ -18,7 +18,7 @@
                 <TextBlock FontSize="{DynamicResource Mat.FontSize2xl}" FontWeight="SemiBold">
                   <Run Text="Mat" /><Run Text="Paper" Foreground="{DynamicResource Mat.AccentText}" />
                 </TextBlock>
-                <TextBlock Text="{mat:T 'MatPaper Desktop – für Windows und macOS', 'MatPaper Desktop – for Windows and macOS'}" FontWeight="SemiBold" />
+                <TextBlock Text="{mat:T 'MatPaper Desktop – für Windows, macOS und Linux', 'MatPaper Desktop – for Windows, macOS and Linux'}" FontWeight="SemiBold" />
                 <TextBlock Text="{mat:T 'Dokumente verwalten', 'Manage documents'}" Theme="{StaticResource MatText.Muted}" />
                 <SelectableTextBlock x:Name="VersionText" FontSize="{DynamicResource Mat.FontSizeSm}" />
               </StackPanel>
@@ -37,7 +37,7 @@
               </Grid>
             </Border>
             <TextBlock TextWrapping="Wrap" LineHeight="21"
-                       Text="{mat:T 'MatPaper Desktop ist MatPaper für Windows und macOS. Es verwaltet deine Dokumente ohne Datenbank, die nur ein Computer lesen kann: Die Dateien liegen in lesbaren Ordnern (Korrespondent/Jahr/Typ/Datum Titel), ihre Angaben (Titel, Datum, Korrespondent, Typ, Tags, Beträge) stehen in .matpaper.json daneben. Eine Bibliothek kann ein Ordner auf diesem Computer sein, eine Freigabe auf der NAS (mehrere Computer sehen dieselbe Bibliothek) oder ein MatPaper-Server. Scans werden auf diesem Computer gelesen; mit der MatCloud haben alle deine Computer dieselben Bibliotheken.', 'MatPaper Desktop is MatPaper for Windows and macOS. It manages your documents without a database only one computer can read: the files are in readable folders (correspondent/year/type/date title), their details (title, date, correspondent, type, tags, amounts) are in .matpaper.json next to them. A library can be a folder on this computer, a share on the NAS (several computers see the same library) or a MatPaper server. Scans are read on this computer; with MatCloud, all your computers have the same libraries.'}" />
+                       Text="{mat:T 'MatPaper Desktop ist MatPaper für Windows, macOS und Linux. Es verwaltet deine Dokumente ohne Datenbank, die nur ein Computer lesen kann: Die Dateien liegen in lesbaren Ordnern (Korrespondent/Jahr/Typ/Datum Titel), ihre Angaben (Titel, Datum, Korrespondent, Typ, Tags, Beträge) stehen in .matpaper.json daneben. Eine Bibliothek kann ein Ordner auf diesem Computer sein, eine Freigabe auf der NAS (mehrere Computer sehen dieselbe Bibliothek) oder ein MatPaper-Server. Scans werden auf diesem Computer gelesen; mit der MatCloud haben alle deine Computer dieselben Bibliotheken.', 'MatPaper Desktop is MatPaper for Windows, macOS and Linux. It manages your documents without a database only one computer can read: the files are in readable folders (correspondent/year/type/date title), their details (title, date, correspondent, type, tags, amounts) are in .matpaper.json next to them. A library can be a folder on this computer, a share on the NAS (several computers see the same library) or a MatPaper server. Scans are read on this computer; with MatCloud, all your computers have the same libraries.'}" />
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
               <TextBlock Text="{mat:T 'Kanal', 'Channel'}" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
               <TextBlock Grid.Column="1" x:Name="ChannelText" Margin="0,3" />
