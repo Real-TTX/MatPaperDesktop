@@ -9,11 +9,13 @@ public sealed class LinuxFilesTests : IDisposable
 
     private readonly string _folder = Directory.CreateTempSubdirectory("linux-files-").FullName;
     private readonly string _entries = LinuxFiles.SnapEntries;
+    private readonly string _snaps = LinuxFiles.Snaps;
     private readonly string _home = LinuxFiles.Home;
 
     public LinuxFilesTests()
     {
         LinuxFiles.SnapEntries = Directory.CreateDirectory(Path.Combine(_folder, "entries")).FullName;
+        LinuxFiles.Snaps = Path.Combine(_folder, "snap");
         LinuxFiles.Home = Directory.CreateDirectory(Path.Combine(_folder, "home")).FullName;
         File.WriteAllText(Path.Combine(LinuxFiles.SnapEntries, Thunderbird), "[Desktop Entry]\nX-SnapInstanceName=thunderbird\nX-SnapAppName=thunderbird\nExec=thunderbird %u\n");
     }
@@ -21,6 +23,7 @@ public sealed class LinuxFilesTests : IDisposable
     public void Dispose()
     {
         LinuxFiles.SnapEntries = _entries;
+        LinuxFiles.Snaps = _snaps;
         LinuxFiles.Home = _home;
         Directory.Delete(_folder, recursive: true);
     }
@@ -97,8 +100,31 @@ public sealed class LinuxFilesTests : IDisposable
         Assert.StartsWith(Path.Combine(LinuxFiles.Home, "snap", "thunderbird", "common") + "/", copy);
         Assert.Equal("Rechnung für Müller.pdf", Path.GetFileName(copy));
         Assert.Equal("PDF", File.ReadAllText(copy));
+        Assert.Equal(UnixFileMode.UserRead, File.GetUnixFileMode(copy)); // nobody works on something that is thrown away
         Assert.Equal(file, LinuxFiles.ForProgram(file, "org.gnome.Evolution.desktop")); // no snap: the file itself
         Assert.Equal(file, LinuxFiles.ForProgram(file, ""));
+    }
+
+    [Fact]
+    public void A_classic_snap_sees_everything_and_gets_the_file_itself()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        const string code = "code_code.desktop";
+        File.WriteAllText(Path.Combine(LinuxFiles.SnapEntries, code), "[Desktop Entry]\nX-SnapInstanceName=code\nExec=code %F\n");
+        var about = Path.Combine(LinuxFiles.Snaps, "code", "current", "meta", "snap.yaml");
+        Directory.CreateDirectory(Path.GetDirectoryName(about)!);
+        var file = Path.Combine(_folder, "Notiz.md");
+        File.WriteAllText(file, "# Notiz");
+
+        File.WriteAllText(about, "name: code\nconfinement: classic\n");
+        Assert.Equal(file, LinuxFiles.ForProgram(file, code));
+
+        File.WriteAllText(about, "name: code\nconfinement: strict\n");
+        Assert.NotEqual(file, LinuxFiles.ForProgram(file, code));
     }
 
     [Fact]

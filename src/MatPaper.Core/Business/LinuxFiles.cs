@@ -21,6 +21,9 @@ internal static class LinuxFiles
     /// <summary>The desktop entries of the programs from the Snap Store (tests: a folder of theirs).</summary>
     internal static string SnapEntries { get; set; } = "/var/lib/snapd/desktop/applications";
 
+    /// <summary>The programs from the Snap Store themselves (tests: a folder of theirs).</summary>
+    internal static string Snaps { get; set; } = "/snap";
+
     /// <summary>The home folder (tests: a folder of theirs).</summary>
     internal static string Home { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -106,7 +109,11 @@ internal static class LinuxFiles
         return TryStart("xdg-email", ["--utf8", .. cc.SelectMany(address => new[] { "--cc", address }), "--subject", subject, "--body", text, "--attach", ForProgram(attachment, program), .. to]);
     }
 
-    /// <summary>The file as <paramref name="program"/> (its desktop entry) can read it: itself, or for a snap a copy in the folder of that snap, kept for a day.</summary>
+    /// <summary>
+    /// The file as <paramref name="program"/> (its desktop entry) can read it: itself, or for a snap a copy in the folder of that snap, kept for a day. The copy is read-only, so that nobody
+    /// works on something that is thrown away.
+    /// </summary>
+    [SupportedOSPlatform("linux")]
     internal static string ForProgram(string file, string program)
     {
         if (!IsOutOfSight(file) || SnapOf(program) is not { } snap)
@@ -128,6 +135,7 @@ internal static class LinuxFiles
             var copy = Path.Combine(folder, Guid.NewGuid().ToString("N")[..8], Path.GetFileName(file));
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
+            File.SetUnixFileMode(copy, UnixFileMode.UserRead);
             return copy;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -154,14 +162,19 @@ internal static class LinuxFiles
     private static bool IsThunderbird(string program) =>
         program.Contains("thunderbird", StringComparison.OrdinalIgnoreCase) || program.Contains("betterbird", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The name of the snap an entry starts, null for any other program.</summary>
+    /// <summary>The name of the snap an entry starts; null for any other program and for a "classic" snap (Visual Studio Code), which sees everything.</summary>
     private static string? SnapOf(string program)
     {
         const string key = "X-SnapInstanceName=";
         var entry = Path.Combine(SnapEntries, program);
-        return program.Length > 0 && File.Exists(entry)
-            ? File.ReadLines(entry).FirstOrDefault(line => line.StartsWith(key, StringComparison.Ordinal))?[key.Length..].Trim()
-            : null;
+        if (program.Length == 0 || !File.Exists(entry) || File.ReadLines(entry).FirstOrDefault(line => line.StartsWith(key, StringComparison.Ordinal)) is not { } line)
+        {
+            return null;
+        }
+
+        var snap = line[key.Length..].Trim();
+        var about = Path.Combine(Snaps, snap, "current", "meta", "snap.yaml");
+        return File.Exists(about) && File.ReadLines(about).Contains("confinement: classic") ? null : snap;
     }
 
     private static string? EntryOf(string program) =>
