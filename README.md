@@ -1,6 +1,6 @@
 <p align="center"><img src="branding/png/matpaper-full.png" alt="MatPaper" width="380"></p>
 
-**MatPaper** is a document management for **Windows and macOS** – the desktop sibling of [MatPaper](https://github.com/Real-TTX/MatPaper). It
+**MatPaper** is a document management for **Windows, macOS and Linux** – the desktop sibling of [MatPaper](https://github.com/Real-TTX/MatPaper). It
 works with documents on this computer, on a **NAS** that several computers open at the same time, or directly in **MatPaper**. There is no database
 on the share: the documents are plain files in readable folders (`Stadtwerke/2026/Rechnung/2026-03-14 Stromabrechnung.pdf`) and their metadata lies
 beside each one in MatPaper's own format (`….pdf.matpaper.json`) – a MatPaper library is a MatPaper storage location and the other way round.
@@ -74,6 +74,8 @@ beside each one in MatPaper's own format (`….pdf.matpaper.json`) – a MatPape
 The [releases](https://github.com/Real-TTX/MatPaperDesktop/releases) carry `MatPaperSetup.exe` (Windows; the program is its own setup) and
 `MatPaper-macOS-<arm64|x64>.dmg`. Versions: release `<major>.<minor>.<build>-<date>` from `main`, nightly `nightly-<build>-<date>` from `dev`,
 local builds `local-<date>`.
+
+- **Linux** (x64): unpack `MatPaper-linux-x64.tar.gz` and run `./install.sh` – no root needed; `./install.sh --remove` removes it.
 
 ## Build
 
