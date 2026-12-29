@@ -365,3 +365,4 @@ jobs:
           done
           gh release create "v${version}" --target "$GITHUB_SHA" --title "MatPaper ${version}" --generate-notes \
             "MatPaperSetup-${version}.exe" "MatPaper-${version}-macOS-arm64.dmg" "MatPaper-${version}-macOS-x64.dmg"
+          gh release upload "v${version}" *-linux-x64.tar.gz
