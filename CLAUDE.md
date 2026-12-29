@@ -4,7 +4,7 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 
 ## What MatPaper is
 
-A **document management** for **Windows and macOS** (desktop app with a window and a tray / menu bar icon) – the desktop sibling of MatPaper
+A **document management** for **Windows, macOS and Linux** (desktop app with a window and a tray / menu bar icon) – the desktop sibling of MatPaper
 (`../MatPaper`). A **library** is a folder of plain files in human-readable folders, filed by a template (`{Correspondent}/{Year}/{DocumentType}/{Date}
 {Title}{Ext}`), with **MatPaper's metadata file** beside each document (`<file>.matpaper.json`: title, date, correspondent, type, project, tags, inbox,
 ASN, amounts) and `.thixpaper/` (manifest, catalog, saved searches, per-device journals, shared cache of thumbnails and recognised text, trash, the blocked
@@ -79,6 +79,11 @@ thumbnails), **SkiaSharp 2.88** (images, PNG), text recognition: `Windows.Media.
 - `MATPAPER_DATA_DIR=<folder>` runs an own instance with its own data (and its own device id: a second "computer").
 - `scripts/package-macos.sh` builds `MatPaper.app`, the update zip and the dmg. Whether the app shows in the Dock is not in Info.plist:
   "Anwendung ins Tray minimieren" decides at run time (`TrayBehavior`).
+- **Linux** (x86-64): `scripts/package-linux.sh` builds `MatPaper-linux-x64.tar.gz` with its `install.sh` (no root,
+  `~/.local/opt/MatPaper`; the app's own values in `scripts/linux-app.conf`), `scripts/smoke-linux.sh` installs and starts it on an
+  empty desktop in the CI job `linux`. A share of the network is one the file manager has mounted (`LinuxShares`). The three scripts
+  and `LinuxApp.cs`, `LinuxShares.cs` are COPIES from MatLauncher (`tools/linux`; package, places and limits: its docs/LINUX.md): never
+  edit them here, change them there and run `node tools/linux/copy.mjs ../MatPaperDesktop`.
 
 ## Map
 
