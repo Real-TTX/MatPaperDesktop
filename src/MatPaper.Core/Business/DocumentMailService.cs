@@ -79,7 +79,7 @@ public static class DocumentMailService
             }
         }
 
-        if (!AccessPolicy.IsCloudDisabled && CloudSyncService.ConnectedClient() is { } client)
+        if (!AccessPolicy.IsCloudDisabled && await Task.Run(CloudSyncService.ConnectedClient, cancellationToken) is { } client)
         {
             using (client)
             {
@@ -139,7 +139,7 @@ public static class DocumentMailService
                     throw new BusinessException(F("Die Datei ist zu groß für eine Mail über MatCloud ({0}; höchstens etwa 14 MB).", "The file is too large for a mail through MatCloud ({0}; at most about 14 MB).", Format.Bytes(content.Length)));
                 }
 
-                using var client = CloudSyncService.ConnectedClient() ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
+                using var client = await Task.Run(CloudSyncService.ConnectedClient, cancellationToken) ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
                 var message = new MailMessage
                 {
                     To = to,

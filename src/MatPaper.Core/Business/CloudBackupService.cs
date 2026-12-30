@@ -92,7 +92,7 @@ public static class CloudBackupService
             throw new BusinessException(F("Die Bibliothek ist mit {0} zu groß für eine Sicherung in MatCloud (höchstens {1}). Sichere sie mit einer Export-Aufgabe auf eine Platte oder NAS.", "At {0} the library is too large for a backup in MatCloud (at most {1}). Back it up to a drive or NAS with an export task.", Format.Bytes(size), Format.Bytes(MaxBytes)));
         }
 
-        using var client = CloudSyncService.ConnectedClient() ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
+        using var client = await Task.Run(CloudSyncService.ConnectedClient, cancellationToken) ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
         var zip = Path.Combine(Path.GetTempPath(), $"matpaper-backup-{Guid.NewGuid():N}.zip");
         try
         {
@@ -124,7 +124,7 @@ public static class CloudBackupService
     public static async Task<IReadOnlyList<CloudBackup>> ListAsync(CancellationToken cancellationToken = default)
     {
         AccessPolicy.EnsureCloudAllowed();
-        using var client = CloudSyncService.ConnectedClient() ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
+        using var client = await Task.Run(CloudSyncService.ConnectedClient, cancellationToken) ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
         try
         {
             return [.. (await client.ListBackupsAsync(cancellationToken)).Items.OrderByDescending(b => b.CreatedAt).Select(Of)];
@@ -157,7 +157,7 @@ public static class CloudBackupService
             throw new BusinessException(T("Der Ordner ist nicht leer. Eine Sicherung wird nur in einen leeren Ordner zurückgeholt.", "The folder isn’t empty. A backup is only restored into an empty folder."), "folder");
         }
 
-        using var client = CloudSyncService.ConnectedClient() ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
+        using var client = await Task.Run(CloudSyncService.ConnectedClient, cancellationToken) ?? throw new BusinessException(T("Dieser Computer ist nicht mit MatCloud verbunden (Einstellungen › MatCloud).", "This computer isn’t connected to MatCloud (Settings › MatCloud)."));
         var zip = Path.Combine(Path.GetTempPath(), $"matpaper-restore-{Guid.NewGuid():N}.zip");
         try
         {

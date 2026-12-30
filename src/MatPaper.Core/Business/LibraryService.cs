@@ -247,12 +247,18 @@ public static class LibraryService
         }
 
         AccessPolicy.EnsureLibraryKindAllowed(library.Kind);
+        if (library.HasSecret)
+        {
+            await TokenStore.UnlockAsync(SecretAccount(library.Id)); // Linux: a closed keyring asks for its password first, and the window goes on meanwhile
+        }
+
         if (_session?.Library.Id == library.Id && _session.Library == library)
         {
             return true;
         }
 
         Close();
+        var isLocked = library.HasSecret && TokenStore.IsLocked(SecretAccount(library.Id)); // nobody opened it: whatever the server says, the password was not read
         var source = CreateSource(library);
         var session = new LibrarySession(library, source);
         lock (Gate)
@@ -272,7 +278,7 @@ public static class LibraryService
         }
         catch (StorageException ex)
         {
-            SetStatus(new LibraryStatus(LibraryState.Offline, ex.Message));
+            SetStatus(new LibraryStatus(LibraryState.Offline, isLocked ? KeyringLocked : ex.Message));
         }
 
         Changed?.Invoke(null, EventArgs.Empty);
@@ -626,6 +632,8 @@ public static class LibraryService
     }
 
     private static string SecretAccount(Guid id) => $"library:{id:N}";
+
+    private static string KeyringLocked => T("Schlüsselbund gesperrt – zum Entsperren die App neu starten", "Keyring locked – restart the app to unlock it");
 
     private static void SetStatus(LibraryStatus status)
     {
